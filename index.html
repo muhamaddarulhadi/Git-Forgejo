@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Git + Forgejo Guide</title>
+  <meta name="description" content="Step-by-step guide: install Git on Windows, use Git commands, self-host Forgejo with Docker, and auto-publish a .NET project with Forgejo Actions.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <img src="favicon.svg" alt="" width="34" height="34">
+    <div>Git + Forgejo Guide<small>Windows · Docker · .NET 6</small></div>
+  </div>
+  <div class="top-actions">
+    <a class="icon-btn" href="https://muhamaddarulhadi.github.io/Docker/" target="_blank" rel="noopener">Docker reference ↗</a>
+    <button class="icon-btn" id="menu-btn" type="button" aria-label="Open the tab list">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Tabs
+    </button>
+    <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch colour theme">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <span>Light</span>
+    </button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Guide tabs">
+    <h3>Steps</h3>
+    <div id="tab-list"></div>
+  </aside>
+
+  <main class="content">
+
+    <!-- ===================================================== 1 · OVERVIEW -->
+    <section class="panel" id="overview" data-title="Overview" data-sub="What Git and Forgejo are">
+      <div class="panel-head">
+        <span class="eyebrow">Start here</span>
+        <h1>Git and Forgejo at a glance</h1>
+        <p class="lead">Git tracks your code on your PC. Forgejo is a server you host yourself that stores a shared copy and can build your project every time you push.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>What is Git?</h3>
+          <p>A version control tool that runs on your computer. Each commit is a snapshot of your project, so you can look back, compare, and undo.</p>
+          <p>Everything lives in a hidden <code>.git</code> folder inside your project. It stays on your PC until you <code>git push</code>.</p>
+        </div>
+        <div class="card">
+          <h3>What is Forgejo?</h3>
+          <p>A self-hosted Git "forge": a website with repositories, issues, users and <b>Actions</b> (CI/CD). It's lightweight, using SQLite by default and a few hundred MB of RAM, and it runs in Docker.</p>
+          <p>Git is the tool on your PC. Forgejo is the server you push to.</p>
+        </div>
+      </div>
+
+      <h2>The whole pipeline</h2>
+      <p>This is what you'll have at the end of the guide:</p>
+      <div class="flow">
+        <div class="node"><b>1 · Edit</b>Change your .NET code</div>
+        <div class="arrow">→</div>
+        <div class="node"><b>2 · Commit</b><code>git add</code> + <code>git commit</code></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>3 · Push</b><code>git push</code></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>4 · Forgejo</b>Stores the repo, starts the workflow</div>
+        <div class="arrow">→</div>
+        <div class="node"><b>5 · Runner</b><code>dotnet clean</code> + <code>publish</code></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>6 · Your PC</b><code>D:\SYSTEM\PUBLISH\repo\date</code></div>
+      </div>
+
+      <h2>Which tabs match your machine?</h2>
+      <div class="callout warn"><span class="tag">Always</span><div><b>Install Git first</b>, then Forgejo or GitLab, then the runner.</div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Your machine</th><th>Follow these tabs, in order</th></tr></thead>
+          <tbody>
+            <tr><td>Windows 10/11 PC</td><td>Install Git → Start a repo → Install Forgejo → Runner setup → Auto-publish</td></tr>
+            <tr><td>Windows Server</td><td>Install Git → <a href="#windows-server">Windows Server</a> (Git and a Linux VM) → <a href="#linux-server">Linux Server</a> inside the VM</td></tr>
+            <tr><td>Linux server</td><td>Install Git → <a href="#linux-server">Linux Server</a> (Git, Docker, Forgejo, runner, GitLab)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Where Git keeps your commits</h2>
+      <div class="card">
+        <div class="tree">
+<pre style="margin:0;white-space:pre">.git/
+├── objects/   <span class="c"># every committed file version and commit, compressed</span>
+├── refs/      <span class="c"># branch and tag pointers (refs/heads/main)</span>
+├── HEAD       <span class="c"># which branch you are on</span>
+├── index      <span class="c"># the staging area that "git add" fills</span>
+└── config     <span class="c"># repo settings, such as the remote URL</span></pre>
+        </div>
+      </div>
+
+      <h2>Forgejo or GitLab?</h2>
+      <p>Both work for a local server. GitLab is far heavier.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th></th><th>Forgejo</th><th>GitLab (CE)</th></tr></thead>
+          <tbody>
+            <tr><td>Memory</td><td>A few hundred MB</td><td>4 GB minimum, 8 GB recommended</td></tr>
+            <tr><td>First start</td><td>Seconds</td><td>3 to 5 minutes</td></tr>
+            <tr><td>Disk</td><td>Small</td><td>About 10 GB</td></tr>
+            <tr><td>Good for</td><td>Laptops, home labs, small teams</td><td>Large teams that need its full feature set</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>This guide mainly uses Forgejo. GitLab steps are in the <a href="#forgejo">Install Forgejo tab</a> (Docker on a Windows PC) and the <a href="#linux-server">Linux Server tab</a> (Linux package).</p>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Treat Git (your PC) and Forgejo (the server) as two separate things.</li>
+          <li>Keep the <code>.git</code> folder when you back up a project, because it holds the whole history.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't delete or hand-edit <code>.git</code>. Deleting it erases all history.</li>
+          <li>Don't expect commits to be on the server until you push.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Work and commit offline. Everything is local until the push.</li>
+          <li>Run GitLab or Forgejo on the same laptop, using different ports.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Install GitLab natively on Windows. It needs Docker, WSL2 or a Linux VM.</li>
+          <li>See <code>.git</code> in Explorer unless you turn on <i>Hidden items</i>.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== PLATFORMS & ORDER -->
+    <section class="panel" id="platforms" data-title="Platforms &amp; order" data-sub="Windows PC, Server, Linux">
+      <div class="panel-head">
+        <span class="eyebrow">Read first</span>
+        <h1>Which platform, and in what order?</h1>
+        <p class="lead">The Windows PC setup in the other tabs is one of three. Windows Server and Linux work differently, and the install order matters on all of them.</p>
+      </div>
+
+      <h2>Always install in this order</h2>
+      <ol class="steps">
+        <li>
+          <h3>Git first</h3>
+          <p>Install Git before anything else, on every machine. The Forgejo binary guide tells you to install <code>git</code> and <code>git-lfs</code> on the server, the Forgejo runner needs Git (tested from version 2.24.3), and you need Git on your own PC to push. GitLab's Linux package ships its own Git, but install the system Git anyway so you can clone, push and administer the server.</p>
+        </li>
+        <li>
+          <h3>Docker, only if you use containers</h3>
+          <p>Needed for the Docker-based Forgejo, GitLab and runner setups. Not needed for the Forgejo binary install on Linux or GitLab's Linux package.</p>
+        </li>
+        <li>
+          <h3>The server: Forgejo or GitLab</h3>
+          <p>Create the admin account and an empty repository.</p>
+        </li>
+        <li>
+          <h3>The runner (Forgejo Actions)</h3>
+          <p>Install it last. It needs a running Forgejo to register against and a registration token from the web UI.</p>
+        </li>
+      </ol>
+
+      <h2>What works where</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Windows PC (10/11)</th><th>Windows Server</th><th>Linux server</th></tr></thead>
+        <tbody>
+          <tr><td>Git</td><td>winget or installer</td><td>Installer (winget on newer Server versions)</td><td><code>apt</code> / <code>dnf</code></td></tr>
+          <tr><td>Docker</td><td>Docker Desktop (WSL 2)</td><td>Docker Desktop isn't available. Linux containers aren't supported.</td><td>Docker Engine</td></tr>
+          <tr><td>Forgejo</td><td>Docker Desktop (this guide)</td><td>No Windows support from Forgejo, so use a Linux VM</td><td>Binary or Docker (both official)</td></tr>
+          <tr><td>GitLab</td><td>Docker Desktop, not officially supported</td><td>Not supported, so use a Linux VM</td><td>Linux package (official) or Docker</td></tr>
+          <tr><td>Forgejo runner</td><td>Docker runner (this guide)</td><td>Community Windows build (host mode), or a runner in the Linux VM</td><td>Binary or Docker</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="callout warn"><span class="tag">Windows Server</span><div>Forgejo dropped support for Windows in 2024 and publishes no Windows server binary. GitLab doesn't support Windows either. On Windows Server the practical answer is a small Ubuntu VM on Hyper-V, then following the Linux steps inside it.</div></div>
+
+      <h2>Pick your path</h2>
+      <div class="grid-3">
+        <div class="card"><h3>Windows PC</h3><p>Docker Desktop, everything in containers. Follow tabs <a href="#install-git">Install Git</a>, <a href="#forgejo">Install Forgejo</a>, <a href="#runner">Runner setup</a> and <a href="#workflow">Auto-publish</a>.</p></div>
+        <div class="card"><h3>Windows Server</h3><p>Hyper-V Linux VM for Forgejo or GitLab. See <a href="#windows-server">Windows Server</a>.</p></div>
+        <div class="card"><h3>Linux server</h3><p>The cleanest option: official support for Forgejo, GitLab and the runner. See <a href="#linux-server">Linux server</a> and <a href="#gitlab">GitLab</a>.</p></div>
+      </div>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Install Git before Forgejo, GitLab or the runner.</li>
+          <li>Prefer a Linux server if you have the choice.</li>
+          <li>Give the server a fixed IP or DHCP reservation, so remotes and runners keep working.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't try to install Forgejo or GitLab directly on Windows Server.</li>
+          <li>Don't register a runner before the Forgejo web setup is finished.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Run Forgejo and the runner on separate machines.</li>
+          <li>Use the same Linux steps inside a Windows Server VM.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Run Linux containers on Windows Server with Docker Desktop.</li>
+          <li>Use the Forgejo runner for GitLab, or the GitLab Runner for Forgejo.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 2 · INSTALL GIT -->
+    <section class="panel" id="install-git" data-title="Install Git" data-sub="Windows install and update">
+      <div class="panel-head">
+        <span class="eyebrow">Git</span>
+        <h1>Install or update Git on Windows</h1>
+        <p class="lead">Check what you have first. If Git is missing or old, install or update it, then set your name and email.</p>
+      </div>
+
+      <div class="callout warn"><span class="tag">Order</span><div>Git is always the <b>first</b> thing to install, before Forgejo, GitLab or a runner. On servers, install it on the server too. See the <a href="#windows-server">Windows Server</a> and <a href="#linux-server">Linux Server</a> tabs.</div></div>
+
+      <ol class="steps">
+        <li>
+          <h3>Check your current version</h3>
+          <p>Open PowerShell or Command Prompt:</p>
+          <div class="code" data-lang="powershell"><pre><code>git --version</code></pre></div>
+          <p>A version like <code>2.45.2.windows.1</code> is from mid-2024. It works fine, but newer releases contain security fixes, so updating is worth it.</p>
+        </li>
+        <li>
+          <h3>Install Git (if you don't have it)</h3>
+          <div class="code" data-lang="powershell"><pre><code>winget install --id Git.Git -e --source winget</code></pre></div>
+          <p>Or download the installer from <a href="https://git-scm.com/download/win" target="_blank" rel="noopener">git-scm.com</a> and run it.</p>
+        </li>
+        <li>
+          <h3>Update Git (if you already have it)</h3>
+          <div class="code" data-lang="powershell"><pre><code>git update-git-for-windows</code></pre></div>
+          <p>If that command isn't found, or it fails, use winget or the installer. Both upgrade in place:</p>
+          <div class="code" data-lang="powershell"><pre><code>winget upgrade --id Git.Git -e --source winget</code></pre></div>
+          <p>Close and reopen your terminal, then run <code>git --version</code> again to confirm.</p>
+        </li>
+        <li>
+          <h3>Tell Git who you are</h3>
+          <p>Git stamps this on every commit. It's a one-time setup per PC:</p>
+          <div class="code" data-lang="powershell"><pre><code>git config --global user.name  "Your Name"
+git config --global user.email "you@example.com"</code></pre></div>
+        </li>
+      </ol>
+
+      <div class="callout note"><span class="tag">Note</span><div>The installer keeps your existing config (<code>user.name</code>, <code>user.email</code> and so on), so updating doesn't make you set things up again.</div></div>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Close and reopen your terminal after updating.</li>
+          <li>Run <code>git --version</code> to confirm which version is active.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't be alarmed if <code>git update-git-for-windows</code> isn't found. Use winget or the installer.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Update in place without losing your settings.</li>
+          <li>Use Visual Studio's <i>Git → Create Git Repository</i> if you prefer a button.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Run <code>forgejo-runner</code> or Forgejo itself from a Git install. They are separate programs, covered in later tabs.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 3 · FIRST REPO -->
+    <section class="panel" id="first-repo" data-title="Start a repo" data-sub="git init and first commit">
+      <div class="panel-head">
+        <span class="eyebrow">Git</span>
+        <h1>Put Git on your .NET project</h1>
+        <p class="lead">Run these in the project root, the folder that holds your <code>.sln</code> or <code>.csproj</code>.</p>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <h3>Initialise the repository</h3>
+          <div class="code" data-lang="bash"><pre><code>git init -b main</code></pre></div>
+          <p>This creates the hidden <code>.git</code> folder and names the first branch <code>main</code>.</p>
+        </li>
+        <li>
+          <h3>Add a .NET .gitignore</h3>
+          <div class="code" data-lang="bash"><pre><code>dotnet new gitignore</code></pre></div>
+          <p>This keeps <code>bin/</code>, <code>obj/</code>, <code>.vs/</code> and similar files out of your history. If the command isn't available, copy <code>VisualStudio.gitignore</code> from github.com/github/gitignore.</p>
+        </li>
+        <li>
+          <h3>Check what Git sees</h3>
+          <div class="code" data-lang="bash"><pre><code>git status</code></pre></div>
+          <p>If <code>bin/</code> or <code>obj/</code> are listed, the <code>.gitignore</code> isn't being picked up. Make sure it sits in the repo root.</p>
+        </li>
+        <li>
+          <h3>Make the first commit</h3>
+          <div class="code" data-lang="bash"><pre><code>git add .
+git commit -m "Initial commit"</code></pre></div>
+        </li>
+      </ol>
+
+      <div class="callout warn"><span class="tag">Careful</span><div>Don't commit connection strings or API keys in <code>appsettings.json</code>. Use <code>dotnet user-secrets</code> or environment variables instead.</div></div>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Run the commands in the root folder, next to the <code>.sln</code>.</li>
+          <li>Run <code>git status</code> before your first commit.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't commit <code>bin/</code>, <code>obj/</code> or secrets.</li>
+          <li>Don't run <code>git init</code> inside a folder that is already a repo.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Create the repo from Visual Studio instead (<i>Git → Create Git Repository</i>).</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Push yet. Commits stay local until you add a remote. See <a href="#commands">Connect a remote and push</a> in the Git commands tab.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 4 · GITIGNORE -->
+    <section class="panel" id="gitignore" data-title=".gitignore" data-sub="What it does, how many you can have">
+      <div class="panel-head">
+        <span class="eyebrow">Git</span>
+        <h1>How .gitignore works</h1>
+        <p class="lead">It tells Git which files to leave out. Ignored files don't show in <code>git status</code>, aren't staged by <code>git add .</code>, and aren't committed.</p>
+      </div>
+
+      <h2>Why you want it</h2>
+      <div class="grid-2">
+        <div class="card"><h3>Build output</h3><p><code>bin/</code> and <code>obj/</code> are rebuilt every time. They're large and cause merge conflicts.</p></div>
+        <div class="card"><h3>Machine files</h3><p><code>.vs/</code> and <code>*.user</code> are personal to your setup and add noise for others.</p></div>
+        <div class="card"><h3>Secrets</h3><p>Files like <code>.env</code> or local config with passwords should never be in history.</p></div>
+        <div class="card"><h3>Packages</h3><p>NuGet packages get restored from your <code>.csproj</code>, so there's no need to store them.</p></div>
+      </div>
+
+      <h2>Pattern examples</h2>
+      <div class="code" data-lang=".gitignore"><pre><code># a comment
+bin/                           # ignore any folder named bin
+*.user                         # ignore any file ending in .user
+appsettings.Development.json   # ignore one specific file
+!important.log                 # the ! means "do NOT ignore this one"</code></pre></div>
+
+      <h2>Can you have more than one?</h2>
+      <p>Yes, but one per folder. A folder can't hold two files with the same name, so there is only ever one <code>.gitignore</code> in the root. You can add more in subfolders, and each one applies to that folder and everything below it.</p>
+      <div class="card"><div class="tree"><pre style="margin:0;white-space:pre">MySolution/
+├── .gitignore            <span class="c"># applies to the whole repo</span>
+├── src/
+│   ├── Api/
+│   │   └── .gitignore    <span class="c"># applies only inside src/Api/</span>
+│   └── Web/
+└── docs/</pre></div></div>
+      <ul>
+        <li>Rules from all applicable files are merged. If two conflict, the file deeper in the tree wins.</li>
+        <li>Patterns are relative to the file's own folder, so <code>bin/</code> in <code>src/Api/.gitignore</code> only matches <code>src/Api/bin/</code>.</li>
+      </ul>
+
+      <h3>Two files in the root?</h3>
+      <p>If you see two, they have different names. Git only reads the one named exactly <code>.gitignore</code>.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>You see</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td><code>.gitignore</code> and <code>gitignore.txt</code></td><td>Notepad added <code>.txt</code>. Git ignores the <code>.txt</code> file. Merge its contents into <code>.gitignore</code>.</td></tr>
+          <tr><td><code>.gitignore</code> and <code>.gitignore_global</code></td><td>The second only works if you set <code>core.excludesfile</code> to it.</td></tr>
+          <tr><td><code>.gitignore.old</code> / <code>.bak</code></td><td>Just backups. Git ignores them.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="code" data-lang="bash"><pre><code>cat gitignore.txt &gt;&gt; .gitignore
+rm gitignore.txt</code></pre></div>
+
+      <h2>Other places for ignore rules</h2>
+      <div class="grid-2">
+        <div class="card"><h3><code>.git/info/exclude</code></h3><p>Works like a <code>.gitignore</code> but is local to your clone and never committed. Good for personal scratch files.</p></div>
+        <div class="card"><h3>Global ignore file</h3><p>Rules for every repo on your PC, for example <code>Thumbs.db</code>.</p>
+        <div class="code" data-lang="bash"><pre><code>git config --global core.excludesfile ~/.gitignore_global</code></pre></div></div>
+      </div>
+
+      <h2>Does git add skip ignored files?</h2>
+      <ul>
+        <li><code>git add .</code> and <code>git add folder/</code> skip ignored files silently.</li>
+        <li><code>git add ignoredfile.txt</code> refuses and tells you the path is ignored.</li>
+        <li><b>Exception 1: already-tracked files.</b> If a file was committed before you added the rule, Git keeps tracking it.</li>
+        <li><b>Exception 2: force.</b> <code>git add -f path</code> overrides the rule.</li>
+      </ul>
+      <div class="code" data-lang="bash"><pre><code># stop tracking a file that was committed by mistake (keeps it on disk)
+git rm --cached path/to/file
+git rm -r --cached bin obj
+git commit -m "Stop tracking build output"
+
+git check-ignore -v path/to/file   # which rule ignores this file?
+git status --ignored               # list everything being ignored</code></pre></div>
+
+      <div class="callout danger"><span class="tag">Secrets</span><div><code>.gitignore</code> is not a security tool. If a secret was already committed, it stays in history even after you ignore the file. Rotate that secret.</div></div>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Add <code>.gitignore</code> before your first commit.</li>
+          <li>Use <code>git check-ignore -v</code> to find out why a file is skipped.</li>
+          <li>Commit the <code>.gitignore</code> so the whole team shares it.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't rely on it to hide a file that is already tracked.</li>
+          <li>Don't save it as <code>.gitignore.txt</code>.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Have one per folder, plus <code>.git/info/exclude</code> and a global file.</li>
+          <li>Override a rule with <code>!pattern</code> or <code>git add -f</code>.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Have two files named <code>.gitignore</code> in the same folder.</li>
+          <li>Make Git read a file with any other name, unless you configure it.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 5 · COMMANDS -->
+    <section class="panel" id="commands" data-title="Git commands" data-sub="Commit, push and daily use">
+      <div class="panel-head">
+        <span class="eyebrow">Git</span>
+        <h1>The Git commands you'll use every day</h1>
+        <p class="lead">After the first commit, every change follows the same loop: status, add, commit, push.</p>
+      </div>
+
+      <h2>The daily loop</h2>
+      <div class="code" data-lang="bash"><pre><code>git status                        # see what changed
+git add .                         # stage changes (or name specific files)
+git commit -m "Describe the change"
+git push                          # send to Forgejo / GitLab</code></pre></div>
+      <p>You only need <code>git push -u origin main</code> the first time. After that, plain <code>git push</code> works.</p>
+
+      <h3>Example</h3>
+      <div class="code" data-lang="bash"><pre><code># edit Program.cs, add a new file Helper.cs
+git add Program.cs Helper.cs
+git commit -m "Add Helper class and update Program"
+git push</code></pre></div>
+
+      <h2>Connect a remote and push</h2>
+      <p>A <b>remote</b> is the server copy of your repository, on your Forgejo or GitLab server (or a hosted service such as GitHub). You add it once per project, then push to it.</p>
+      <ol class="steps">
+        <li>
+          <h3>Create an empty repository on the server first</h3>
+          <p>Create it in the web UI and leave <b>"Initialize with a README"</b> unticked. Your project already has history, and a README created on the server would make the first push fail.</p>
+        </li>
+        <li>
+          <h3>Add the remote and push</h3>
+          <div class="code" data-lang="bash"><pre><code># Create an empty repo on your server first (no README), then:
+git remote add origin &lt;remote-url&gt;
+git push -u origin main
+
+# Example with your own Forgejo server:
+git remote add origin http://localhost:3000/&lt;username&gt;/&lt;repo&gt;.git
+git push -u origin main</code></pre></div>
+          <p>Replace <code>&lt;remote-url&gt;</code> with the clone URL shown on your repository page (see the table below). <code>origin</code> is just the usual nickname for the remote. <code>-u</code> remembers it, so later you only need <code>git push</code>.</p>
+        </li>
+        <li>
+          <h3>Check it worked</h3>
+          <div class="code" data-lang="bash"><pre><code>git remote -v     # shows the URL that git push will use
+git status        # "Your branch is up to date with 'origin/main'"</code></pre></div>
+          <p>Refresh the repository page in the browser. Your files and commit history should appear.</p>
+        </li>
+      </ol>
+
+      <h3>The same two commands for other servers</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Server</th><th>Remote URL</th></tr></thead>
+        <tbody>
+          <tr><td>Forgejo (this guide)</td><td><code>http://localhost:3000/&lt;username&gt;/&lt;repo&gt;.git</code>, or <code>http://&lt;server-ip&gt;:3000/&lt;username&gt;/&lt;repo&gt;.git</code> from another PC</td></tr>
+          <tr><td>GitLab (this guide)</td><td><code>http://&lt;gitlab-address&gt;/&lt;user&gt;/&lt;project&gt;.git</code></td></tr>
+          <tr><td>GitHub (optional, hosted)</td><td><code>https://github.com/&lt;you&gt;/&lt;repo&gt;.git</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Common problems</h3>
+      <div class="code" data-lang="bash"><pre><code># "remote origin already exists" - change its URL instead
+git remote set-url origin &lt;remote-url&gt;
+
+# your local branch is called master but the server expects main
+git branch -M main
+
+# remove a remote you added by mistake
+git remote remove origin</code></pre></div>
+      <ul>
+        <li><b>Asked for a password and it fails:</b> create an access token on your server (Forgejo: <i>Settings → Applications</i>, GitLab: <i>Preferences → Access Tokens</i>) and use it as the password. GitHub works the same way: it no longer accepts your account password for pushes.</li>
+        <li><b>Push rejected with <code>[rejected] ... (fetch first)</code> or <code>(non-fast-forward)</code>:</b> see the next section.</li>
+      </ul>
+
+      <h2>Push rejected: "fetch first" or "non-fast-forward"</h2>
+      <div class="code" data-lang="output"><pre><code> ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'http://&lt;server-ip&gt;:3000/&lt;user&gt;/&lt;repo&gt;.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally.</code></pre></div>
+      <p><b>What it means:</b> the server's <code>main</code> branch already has commits that your PC doesn't. This almost always happens because the repository was created with <i>"Initialize repository"</i> ticked (or a README, <code>.gitignore</code> or license was added), so the server and your PC started two separate histories. Git won't overwrite the server's commits for you.</p>
+
+      <h3>Fix A: combine both histories (safe, recommended)</h3>
+      <ol class="steps">
+        <li>
+          <h3>Look at what is on the server</h3>
+          <div class="code" data-lang="powershell"><pre><code>git fetch origin
+git log --oneline origin/main
+git ls-tree -r origin/main --name-only</code></pre></div>
+          <p>Usually it is only <code>README.md</code> and/or <code>.gitignore</code>.</p>
+        </li>
+        <li>
+          <h3>Pull and merge, allowing unrelated histories</h3>
+          <div class="code" data-lang="powershell"><pre><code>git pull origin main --allow-unrelated-histories --no-rebase</code></pre></div>
+          <p>If an editor opens asking for a merge message, save and close it. In Vim, press <code>Esc</code>, type <code>:wq</code> and press Enter.</p>
+        </li>
+        <li>
+          <h3>If Git reports a conflict, fix it</h3>
+          <p>This happens when both sides have a file with the same name, such as <code>.gitignore</code> or <code>README.md</code>. Either open the file, delete the <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>, <code>=======</code> and <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> lines and keep what you want, or keep your own version of a file:</p>
+          <div class="code" data-lang="powershell"><pre><code>git checkout --ours .gitignore      # keep YOUR local version
+git add .gitignore
+git commit -m "Merge remote main"</code></pre></div>
+          <p>In a merge, <code>--ours</code> means your local branch and <code>--theirs</code> means the server's.</p>
+        </li>
+        <li>
+          <h3>Push and set the upstream</h3>
+          <div class="code" data-lang="powershell"><pre><code>git push -u origin main</code></pre></div>
+        </li>
+      </ol>
+
+      <h3>Fix B: overwrite the server (only if its commits are disposable)</h3>
+      <p>If the server only has an auto-generated README you don't need, you can replace it with your history. This <b>deletes</b> the server's commits, so don't do it if anyone else pushed work there.</p>
+      <div class="code" data-lang="powershell"><pre><code>git fetch origin
+git push -u origin main --force-with-lease</code></pre></div>
+      <p><code>--force-with-lease</code> is safer than <code>--force</code>. It refuses if the server changed since your last fetch.</p>
+
+      <h3>Working with several people?</h3>
+      <p>Branches and pull requests avoid most of these rejections. See the <a href="#team">Working in a team</a> tab.</p>
+
+      <h3>Prevent it next time</h3>
+      <p>When you create the repository in Forgejo for an existing project, leave <b>"Initialize repository"</b> unticked, so it is empty.</p>
+
+      <h3>The other messages in that output</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Message</th><th>Meaning and fix</th></tr></thead>
+        <tbody>
+          <tr><td><code>The current branch main has no upstream branch</code></td><td>Your local <code>main</code> isn't linked to <code>origin/main</code> yet. The first successful <code>git push -u origin main</code> links them. Manually: <code>git branch --set-upstream-to=origin/main main</code>.</td></tr>
+          <tr><td><code>There is no tracking information for the current branch</code> (on <code>git pull</code>)</td><td>Same cause. Use <code>git pull origin main</code> until the upstream is set.</td></tr>
+          <tr><td><code>warning: use of unencrypted HTTP remote URLs is not recommended</code></td><td>Git Credential Manager warns that <code>http://</code> sends your token unencrypted. On a trusted local network this is acceptable. To remove the risk, put Forgejo behind HTTPS.</td></tr>
+          <tr><td><code>remote origin already exists</code></td><td>The remote is already added. Check it with <code>git remote -v</code>, or change it with <code>git remote set-url origin &lt;remote-url&gt;</code>.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Push sends commits, not files</h2>
+      <div class="card">
+        <p><code>git push</code> doesn't push files. It pushes commits. Which files are in a commit is decided earlier, when you stage them.</p>
+        <ul>
+          <li>Only <b>staged</b> files go into the commit, so staging one file commits only that file.</li>
+          <li><code>git add .</code> stages everything that changed and isn't ignored.</li>
+          <li>If you made three commits since your last push, <code>git push</code> sends all three.</li>
+        </ul>
+      </div>
+
+      <h2>Handy commands</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>git diff</code></td><td>Shows unstaged changes</td></tr>
+          <tr><td><code>git diff --staged</code></td><td>Shows exactly what is about to be committed</td></tr>
+          <tr><td><code>git log --oneline</code></td><td>Lists your commits</td></tr>
+          <tr><td><code>git log origin/main..HEAD</code></td><td>Commits that will be pushed</td></tr>
+          <tr><td><code>git commit -am "msg"</code></td><td>Stages and commits modified tracked files (not brand-new files)</td></tr>
+          <tr><td><code>git restore --staged file</code></td><td>Un-stages a file you added by mistake</td></tr>
+          <tr><td><code>git add file</code> then <code>git commit --amend --no-edit</code></td><td>Adds a forgotten file to the last commit (before pushing)</td></tr>
+          <tr><td><code>git pull</code></td><td>Fetches changes pushed from elsewhere. Run it before <code>git push</code> if the push is rejected.</td></tr>
+          <tr><td><code>git show &lt;hash&gt;</code></td><td>Shows what one commit contains</td></tr>
+          <tr><td><code>git remote -v</code></td><td>Shows the remote URL</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Make small commits with clear messages, such as "Fix login null reference".</li>
+          <li>Run <code>git status</code> and <code>git diff --staged</code> before committing.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't write "update" as your commit message.</li>
+          <li>Don't <code>--amend</code> a commit you have already pushed.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Push only some of your work by staging only those files.</li>
+          <li>Undo a staged file with <code>git restore --staged</code>.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Push a file you haven't committed.</li>
+          <li>Commit a file matched by <code>.gitignore</code> without <code>-f</code>.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 6 · FORGEJO -->
+    <section class="panel" id="forgejo" data-title="Install Forgejo" data-sub="Windows PC · Docker">
+      <div class="panel-head">
+        <span class="eyebrow">Forgejo · Windows PC</span>
+        <h1>Run Forgejo on your PC</h1>
+        <p class="lead">On Windows, use Docker Desktop. Forgejo is light: SQLite by default and a few hundred MB of RAM.</p>
+      </div>
+
+      <div class="callout warn"><span class="tag">Order</span><div><b>Install Git first</b> (see the <a href="#install-git">Install Git</a> tab), then Forgejo or GitLab. This tab is for a <b>Windows 10/11 PC with Docker Desktop</b>. For a server, use the <a href="#windows-server">Windows Server</a> or <a href="#linux-server">Linux Server</a> tab.</div></div>
+
+      <div class="callout warn"><span class="tag">First</span><div><b>Install Git before Forgejo.</b> See the <a href="#install-git">Install Git</a> tab. This tab is for a <b>Windows PC</b>. For Windows Server or Linux, see <a href="#platforms">Platforms &amp; order</a>.</div></div>
+
+      <div class="callout note"><span class="tag">Docker</span><div>New to Docker? See the <a href="https://muhamaddarulhadi.github.io/Docker/" target="_blank" rel="noopener">Docker reference</a> for installing Docker Desktop and the basic commands used in this guide.</div></div>
+
+      <ol class="steps">
+        <li>
+          <h3>Create a folder and a compose file</h3>
+          <p>Make the folder <code>D:\Forgejo</code> and save this as <code>D:\Forgejo\docker-compose.yml</code>:</p>
+          <div class="code" data-lang="docker-compose.yml"><pre><code>services:
+  server:
+    image: codeberg.org/forgejo/forgejo:17
+    container_name: forgejo
+    restart: always
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+    volumes:
+      - forgejo-data:/data
+    ports:
+      - "3000:3000"   # web UI
+      - "2222:22"     # SSH (optional)
+
+volumes:
+  forgejo-data:</code></pre></div>
+          <p>Pin a <b>major-version tag</b> like <code>17</code> instead of <code>latest</code>. Upgrading between major versions needs manual steps. Check the current number in the Forgejo Docker docs. The named volume avoids Windows file-permission problems.</p>
+        </li>
+        <li>
+          <h3>Start it</h3>
+          <p>Run it from the folder that holds the compose file (<code>D:\Forgejo</code>).</p>
+          <div class="code" data-lang="powershell"><pre><code>cd D:\Forgejo
+docker compose up -d</code></pre></div>
+        </li>
+        <li>
+          <h3>Run the setup page</h3>
+          <p>Open <code>http://localhost:3000</code>. The first visit shows an install form:</p>
+          <ul>
+            <li><b>Database:</b> leave it on SQLite3</li>
+            <li><b>Server Domain:</b> <code>localhost</code></li>
+            <li><b>Base URL:</b> <code>http://localhost:3000/</code></li>
+            <li>Expand <b>Administrator Account Settings</b> and create your admin user. If you skip this, the first person to register becomes admin.</li>
+          </ul>
+        </li>
+        <li>
+          <h3>Create an empty repo</h3>
+          <p>Click <b>+ → New Repository</b>. Leave <i>Initialize repository</i> <b>unchecked</b>, because your project already has history.</p>
+        </li>
+        <li>
+          <h3>Connect your project and push</h3>
+          <div class="code" data-lang="bash"><pre><code>git remote add origin http://localhost:3000/&lt;username&gt;/&lt;repo&gt;.git
+git branch -M main
+git push -u origin main</code></pre></div>
+        </li>
+      </ol>
+
+      <h2>Login failed when pushing?</h2>
+      <div class="callout danger"><span class="tag">Error</span><div><code>remote: Credentials are incorrect or have expired</code> followed by <code>fatal: Authentication failed</code></div></div>
+      <ol class="steps">
+        <li><h3>Create an access token</h3><p>Forgejo → profile picture → <i>Settings → Applications → Generate New Token</i>. Give it <b>repository: Read and Write</b> and copy it right away, since it's shown once.</p></li>
+        <li><h3>Remove the saved wrong credential</h3>
+          <p>Windows remembers the last login for each server address. Remove the entry for <b>your server's address</b> (the address in <code>git remote -v</code>):</p>
+          <div class="code" data-lang="powershell"><pre><code>"protocol=http`nhost=&lt;server-ip&gt;:3000`n" | git credential reject</code></pre></div>
+          <p>Or open <i>Credential Manager → Windows Credentials</i> and remove the entry that starts with <code>git:http://&lt;server-ip&gt;:3000</code>. The host must match exactly, so <code>localhost:3000</code> and an IP address are two different entries.</p>
+        </li>
+        <li><h3>Test the token before pushing</h3>
+          <p>This tells you if the token is valid, and which account it belongs to. Replace the placeholders:</p>
+          <div class="code" data-lang="powershell"><pre><code>curl.exe -s -H "Authorization: token &lt;YOUR-TOKEN&gt;" http://&lt;server-ip&gt;:3000/api/v1/user</code></pre></div>
+          <ul>
+            <li><b>JSON with a <code>login</code> field:</b> the token works, and <code>login</code> is the username you must type when Git asks.</li>
+            <li><b>401 or "token is required":</b> the token is wrong, expired or was copied with a missing or extra character. Generate a new one.</li>
+          </ul>
+        </li>
+        <li><h3>Push again and type the login</h3><p>To make sure no saved login is reused, force Git to ask in the terminal: <code>git -c credential.helper= push -u origin &lt;branch&gt;</code>. <b>Username:</b> the Forgejo account you are signing in as. <b>Password:</b> the access token from step 1. If your account has 2FA, a normal password won't work, so use the token.</p></li>
+        <li><h3>Check the account has write access</h3><p>If you push with a <b>different account</b> than the repository owner's (for example a teammate's), the owner must add that account in the repository under <i>Settings → Collaborators</i> with <b>Write</b> permission. Without it the push is refused even with a valid token.</p></li>
+      </ol>
+
+      <h2>Daily use</h2>
+      <div class="code" data-lang="powershell"><pre><code>docker compose stop       # stop it
+docker compose start      # start it again
+docker compose logs -f    # see logs</code></pre></div>
+      <p>Your data lives in the <code>forgejo-data</code> volume. To back it up, stop the container and copy the volume contents.</p>
+
+      <h2>Prefer GitLab?</h2>
+      <p>GitLab is much heavier (4 GB of RAM or more). Install steps for Linux, Windows Server and Windows PC are in the <a href="#gitlab">GitLab</a> tab.</p>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Leave "Initialize repository" unchecked for an existing project.</li>
+          <li>Use an access token as your password.</li>
+          <li>Pin the major version tag in your compose file.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't use <code>latest</code> for the server image.</li>
+          <li>Don't run GitLab and Forgejo on the same port.</li>
+          <li>Don't forget to start Docker Desktop first.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Run Forgejo and GitLab side by side on different ports.</li>
+          <li>Fix <code>remote origin already exists</code> with <code>git remote set-url origin &lt;url&gt;</code>.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Install GitLab natively on Windows.</li>
+          <li>Use a plain password when 2FA is on.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 7 · RUNNER -->
+    <section class="panel" id="runner" data-title="Runner setup" data-sub="Windows PC · Docker">
+      <div class="panel-head">
+        <span class="eyebrow">Runner · Windows PC</span>
+        <h1>Set up a Forgejo Actions runner</h1>
+        <p class="lead">To run <code>dotnet publish</code> after each push, Forgejo needs a <b>runner</b>: a second program that picks up jobs. This tab is for a <b>Windows PC</b>. For Linux or Windows Server, see the <a href="#linux-server">Linux server</a> and <a href="#windows-server">Windows Server</a> tabs.</p>
+      </div>
+
+      <div class="callout warn"><span class="tag">Important</span><div>The runner is <b>not</b> in the Forgejo server image. <code>codeberg.org/forgejo/forgejo:17</code> is the server. The runner has its own image, <code>data.forgejo.org/forgejo/runner:&lt;tag&gt;</code>, and its version number is separate (this guide used <code>13</code>). Running <code>forgejo-runner</code> directly in PowerShell, or inside the server container, gives <i>"not found"</i>.</div></div>
+
+      <div class="callout warn"><span class="tag">Order</span><div>The runner needs <b>Git installed first</b>. These steps are for a Windows PC with Docker Desktop. On a server, see the <a href="#windows-server">Windows Server</a> or <a href="#linux-server">Linux Server</a> tab.</div></div>
+
+      <div class="callout note"><span class="tag">Docker</span><div>The runner commands rely on Docker volumes, <code>docker run</code> and <code>docker logs</code>. The <a href="https://muhamaddarulhadi.github.io/Docker/" target="_blank" rel="noopener">Docker reference</a> explains them.</div></div>
+
+      <h2>Runner scope</h2>
+      <p>The token you copy decides who can use the runner.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Level</th><th>Where to get the token</th><th>Who can use it</th></tr></thead>
+        <tbody>
+          <tr><td>Repository</td><td>Repo → <i>Settings → Actions → Runners</i></td><td>Only that repo</td></tr>
+          <tr><td>User / Organization</td><td><i>Settings → Actions → Runners</i></td><td>All repos of that user or org</td></tr>
+          <tr><td>Instance</td><td><i>Site Administration → Actions → Runners</i></td><td>Every repo on the server</td></tr>
+        </tbody>
+      </table></div>
+      <p>For one runner per repository, register once per repo. Give each its own volume and container name. A runner's <code>--name</code> is only a label in the UI. Jobs find a runner by <b>labels</b> (<code>runs-on: docker</code>).</p>
+
+      <div class="card name-card">
+        <label for="runner-name"><b>Your runner name</b></label>
+        <p>Type a name. Every command on this site updates to use it, for the container, the volume and <code>--name</code>. Letters, numbers, <code>-</code> <code>_</code> and <code>.</code> only; anything else becomes <code>-</code>.</p>
+        <input id="runner-name" type="text" placeholder="e.g. my-runner" maxlength="40" autocomplete="off" spellcheck="false">
+      </div>
+
+      <h2>Setup steps</h2>
+      <ol class="steps">
+        <li>
+          <h3>Enable Actions for the repo</h3>
+          <p><i>Repo → Settings → Units → Overview → Enable Actions</i>. If it isn't offered, add <code>FORGEJO__actions__ENABLED=true</code> to the Forgejo container's environment and restart it.</p>
+        </li>
+        <li>
+          <h3>Test the runner image</h3>
+          <div class="code" data-lang="powershell"><pre><code>docker run --rm data.forgejo.org/forgejo/runner:13 forgejo-runner --version</code></pre></div>
+          <p>If the pull fails, try tag <code>12</code> or check the current tag in the Forgejo docs.</p>
+        </li>
+        <li>
+          <h3>Register the runner</h3>
+          <p>Copy the registration token from the page for your chosen scope, then run this. It runs as <b>root</b> (<code>--user 0</code>), so the volume needs no permission fix. Use the <b>same user</b> for register and for the daemon in the last step.</p>
+          <div class="code" data-lang="powershell"><pre><code>docker run --rm -it --user 0 -v <span class="var-runner">my-runner</span>:/data data.forgejo.org/forgejo/runner:13 `
+  forgejo-runner register --no-interactive `
+  --instance http://host.docker.internal:3000 `
+  --token &lt;TOKEN&gt; --name <span class="var-runner">my-runner</span> `
+  --labels "docker:docker://node:20-bookworm"</code></pre></div>
+          <p>Use <code>host.docker.internal</code>, because <code>localhost</code> inside a container means the container itself. The warning that <code>register</code> is deprecated is harmless for now.</p>
+        </li>
+        <li>
+          <h3>Create the config file</h3>
+          <p>Use <code>cmd /c</code>, because PowerShell's <code>&gt;</code> writes the wrong text encoding.</p>
+          <div class="code" data-lang="powershell"><pre><code>mkdir D:\Forgejo-Runner
+mkdir D:\SYSTEM\PUBLISH
+cd D:\Forgejo-Runner
+cmd /c "docker run --rm data.forgejo.org/forgejo/runner:13 forgejo-runner generate-config &gt; config.yml"</code></pre></div>
+          <p>Open <code>config.yml</code> and allow the output folder to be mounted into job containers. Use spaces, not tabs:</p>
+          <div class="code" data-lang="config.yml"><pre><code>container:
+  valid_volumes:
+    - /D/SYSTEM/PUBLISH</code></pre></div>
+          <p>The pattern is <code>/</code> plus the drive letter in capitals, so <code>D:\SYSTEM\PUBLISH</code> becomes <code>/D/SYSTEM/PUBLISH</code>. Keep the folder name's capital letters the same as on disk. Check that <code>dir</code> shows <code>config.yml</code> as a <b>file</b> before continuing.</p>
+        </li>
+        <li>
+          <h3>Start the runner</h3>
+          <div class="code" data-lang="powershell"><pre><code>docker run -d --name <span class="var-runner">my-runner</span> --restart always --user 0 `
+  -v <span class="var-runner">my-runner</span>:/data `
+  -v D:/Forgejo-Runner/config.yml:/config.yml `
+  -v //var/run/docker.sock:/var/run/docker.sock `
+  data.forgejo.org/forgejo/runner:13 forgejo-runner daemon -c /config.yml</code></pre></div>
+          <p><code>--user 0</code> lets the runner use the Docker socket. Without it you'll see <i>"cannot ping the docker daemon … permission denied"</i> and the container will keep restarting.</p>
+        </li>
+        <li>
+          <h3>Confirm it is online</h3>
+          <div class="code" data-lang="powershell"><pre><code>docker ps --filter name=<span class="var-runner">my-runner</span>
+docker logs --tail 20 <span class="var-runner">my-runner</span></code></pre></div>
+          <p>The status should read <b>Up</b>, and the runner should show <b>Idle</b> under <i>Settings → Actions → Runners</i>.</p>
+        </li>
+      </ol>
+
+      <div class="callout danger"><span class="tag">Security</span><div>A root runner with Docker socket access can control Docker on your PC. That's fine for your own local projects, but only let it run workflows from repos you trust.</div></div>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Register and start the runner with the <b>same volume</b> and the <b>same user</b> (<code>--user 0</code>).</li>
+          <li>Use the runner image (<code>:13</code>), not the server image (<code>:17</code>).</li>
+          <li>Run the <code>docker run -d</code> command with the full path to <code>config.yml</code>.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't type <code>forgejo-runner</code> straight into PowerShell.</li>
+          <li>Don't use <code>localhost</code> as the instance address from inside a container.</li>
+          <li>Don't create <code>config.yml</code> with PowerShell's <code>&gt;</code>.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Run one runner per repo, or one user-level runner for all of them.</li>
+          <li>Put the folders on any drive, such as <code>D:</code>, and change the paths to match.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Mount a host folder into a job unless it's listed in <code>valid_volumes</code>.</li>
+          <li>Reuse a registration token that a failed attempt already used. Generate a new one.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 8 · WORKFLOW -->
+    <section class="panel" id="workflow" data-title="Auto-publish" data-sub="Windows PC workflow">
+      <div class="panel-head">
+        <span class="eyebrow">CI/CD · Windows PC</span>
+        <h1>Publish your .NET app on every push</h1>
+        <p class="lead">A workflow file runs <code>dotnet clean</code> and <code>dotnet publish -c Release -o out</code>, then copies the result to a folder on your PC named after the repo and today's date.</p>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <h3>Build a job image that has .NET and Node</h3>
+          <p>The checkout action is written in JavaScript, so the job container needs Node. The plain <code>dotnet/sdk:6.0</code> image has none, and the first step fails with <i>"exec: node: executable file not found"</i>. This image adds Node. Send the Dockerfile in through the pipe, which avoids file-naming problems:</p>
+          <div class="code" data-lang="powershell"><pre><code>@"
+FROM mcr.microsoft.com/dotnet/sdk:6.0
+COPY --from=node:20-bookworm /usr/local/bin/node /usr/local/bin/node
+"@ | docker build -t dotnet6-node -
+
+docker run --rm dotnet6-node node --version</code></pre></div>
+          <p>The second command should print a Node 20 version. The runner uses the local image as long as <code>force_pull</code> is <code>false</code> in <code>config.yml</code>, which is the default.</p>
+        </li>
+        <li>
+          <h3>Add the workflow file</h3>
+          <p>Create this exact path in your project (the folder name starts with a dot):</p>
+          <div class="code" data-lang=".forgejo/workflows/publish.yml"><pre><code>name: Publish
+on:
+  push:
+    branches: [main]
+
+jobs:
+  publish:
+    runs-on: docker
+    container:
+      image: dotnet6-node
+      volumes:
+        - /D/SYSTEM/PUBLISH:/deploy
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clean
+        run: dotnet clean
+
+      - name: Publish
+        run: dotnet publish -c Release -o out
+
+      - name: Copy to PC folder
+        run: |
+          REPO="${GITHUB_REPOSITORY##*/}"
+          DATE="$(date +%Y-%m-%d)"
+          DEST="/deploy/$REPO/$DATE"
+          rm -rf "$DEST"
+          mkdir -p "$DEST"
+          cp -r out/. "$DEST/"
+          echo "Copied to $DEST"
+
+      - name: Keep only the latest 5 publishes
+        run: |
+          KEEP=5
+          REPO="${GITHUB_REPOSITORY##*/}"
+          [ -n "$REPO" ] || exit 1
+          find "/deploy/$REPO" -mindepth 1 -maxdepth 1 -type d | sort -r | tail -n +$((KEEP+1)) | while read -r OLD; do
+            echo "Deleting old publish: $OLD"
+            rm -rf "$OLD"
+          done</code></pre></div>
+          <p>The new step runs <b>after</b> the copy, so the newest publish is always kept. It only looks inside this repo's own folder (<code>/deploy/&lt;repo name&gt;</code>), so other projects' folders are never touched.</p>
+        </li>
+        <li>
+          <h3>Commit and push</h3>
+          <div class="code" data-lang="bash"><pre><code>git add .forgejo/workflows/publish.yml
+git commit -m "Add publish workflow"
+git push</code></pre></div>
+          <p>The workflow only runs on pushes to <code>main</code>. If your branch is called <code>master</code>, change it in the file.</p>
+        </li>
+        <li>
+          <h3>Watch the run</h3>
+          <p>Open the repo in Forgejo and click the <b>Actions</b> tab. The run goes from waiting to running to success. Click it to see the log of each step: Clean, Publish, Copy.</p>
+        </li>
+        <li>
+          <h3>Collect the files</h3>
+          <p>Your published app lands in:</p>
+          <div class="code" data-lang="path"><pre><code>D:\SYSTEM\PUBLISH\&lt;repo name&gt;\&lt;yyyy-mm-dd&gt;\</code></pre></div>
+        </li>
+      </ol>
+
+      <h3>How the "keep the latest 5" step works</h3>
+      <ol>
+        <li>It lists the date folders inside <code>/deploy/&lt;repo&gt;</code> (<code>2026-12-07</code>, <code>2026-12-06</code> and so on).</li>
+        <li>It sorts them newest first. Date names like <code>yyyy-mm-dd</code> sort correctly as text.</li>
+        <li>It skips the first 5 and deletes the rest.</li>
+      </ol>
+      <p>Change <code>KEEP=5</code> to any number you want.</p>
+      <div class="callout warn"><span class="tag">Careful</span><div>Deleted folders are gone for good. They don't go to a recycle bin. The name check (<code>[ -n "$REPO" ] || exit 1</code>) stops the step if the repo name is ever empty, which would otherwise point at the whole publish folder.</div></div>
+      <div class="callout note"><span class="tag">Days or publishes?</span><div>Because the folder name is only the date, several publishes on the same day share one folder. So "5 folders" means <b>5 days</b>. To keep the last 5 <b>publishes</b> instead, use <code>$(date +%Y-%m-%d_%H-%M-%S)</code> as the folder name. The cleanup step needs no other change.</div></div>
+
+      <div class="callout note"><span class="tag">Note</span><div>A second push on the same day replaces that day's folder. To keep every push, change the date to <code>$(date +%Y-%m-%d_%H-%M-%S)</code>.</div></div>
+      <div class="callout warn"><span class="tag">Check</span><div>The <code>/D/SYSTEM/PUBLISH</code> path style works with Docker Desktop on Windows in most setups, but it's the part most likely to need a tweak. If the folder stays empty or the mount fails, read the <i>Copy to PC folder</i> step's log.</div></div>
+      <div class="callout note"><span class="tag">Tip</span><div>If your repo has more than one project or solution in the root, add the <code>.sln</code> or <code>.csproj</code> name to both <code>dotnet clean</code> and <code>dotnet publish</code>, or they will complain about ambiguity.</div></div>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Use the custom image (<code>dotnet6-node</code>) so checkout can run.</li>
+          <li>Keep the workflow under <code>.forgejo/workflows/</code> and end it in <code>.yml</code>.</li>
+          <li>Create <code>D:\SYSTEM\PUBLISH</code> before the first run.</li>
+          <li>Keep the cleanup step after the copy step, so the newest publish is never removed.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't expect the job to write to your PC without the <code>volumes</code> line and <code>valid_volumes</code>.</li>
+          <li>Don't leave the branch name wrong. It must match <code>main</code>.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Add an <code>upload-artifact@v3</code> step if you also want a zip download in the Forgejo UI.</li>
+          <li>Use a newer SDK image later by changing the first line of the Dockerfile. .NET 6 is out of support.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Run the job on a runner that doesn't have the <code>docker</code> label.</li>
+          <li>Reach the host as <code>localhost</code> from inside the job container.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== TEAM -->
+    <section class="panel" id="team" data-title="Working in a team" data-sub="Branches, pull requests, merging">
+      <div class="panel-head">
+        <span class="eyebrow">Teamwork</span>
+        <h1>Working in a team: branches and pull requests</h1>
+        <p class="lead">Everyone works on their own branch. Finished work is merged into <code>main</code> through a pull request, and whatever lands on <code>main</code> is what your workflow publishes.</p>
+      </div>
+
+      <div class="flow">
+        <div class="node"><b>1 · Branch</b>Each person works on <code>feature/name</code></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>2 · Push</b><code>git push -u origin feature/name</code></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>3 · Pull request</b>Ask to merge into <code>main</code></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>4 · Review</b>Someone checks and approves</div>
+        <div class="arrow">→</div>
+        <div class="node"><b>5 · Merge</b>The code is now in <code>main</code></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>6 · Publish</b>The workflow builds <code>main</code></div>
+      </div>
+
+      <div class="callout note"><span class="tag">Why</span><div>If everyone pushes straight to <code>main</code>, pushes get rejected, conflicts pile up, and unfinished code can be published by your workflow. Branches keep <code>main</code> clean, so it always holds code you are happy to publish.</div></div>
+
+      <h2>Part 1: one-time setup (repository owner)</h2>
+      <ol class="steps">
+        <li>
+          <h3>Give your teammates access</h3>
+          <p>In Forgejo open the repository, then <i>Settings → Collaborators</i>. Add each person with <b>Write</b> permission. People without access can't push branches.</p>
+        </li>
+        <li>
+          <h3>Protect the <code>main</code> branch</h3>
+          <p>Go to <i>Settings → Branches</i> and add a new rule. Forgejo's docs say <a href="https://forgejo.org/docs/latest/user/protection/" target="_blank" rel="noopener">protected branches enforce restrictions</a> such as blocking force pushes and requiring a number of approvals on a pull request. Then:</p>
+          <ul>
+            <li>Type <code>main</code> as the branch name.</li>
+            <li>Turn <b>direct pushing off</b> (the option is called "Disable push" or similar), so changes can only get in through a pull request.</li>
+            <li>Turn <b>approvals on</b> and require at least <b>1</b>.</li>
+            <li>Save the rule.</li>
+          </ul>
+          <p>Option names differ a little between Forgejo versions. If your page looks different, look for the equivalent switches.</p>
+        </li>
+        <li>
+          <h3>Choose how merges are done (optional)</h3>
+          <p>In the repository settings, open the <b>Pull requests</b> section. You can allow the merge styles you want (merge commit, rebase, rebase and merge, squash) and tick <b>delete branch after merge</b> to keep the branch list tidy. If you're unsure, allow the plain merge commit and squash.</p>
+        </li>
+        <li>
+          <h3>Make sure only <code>main</code> publishes</h3>
+          <p>Your <code>publish.yml</code> already has this, so branch pushes don't publish:</p>
+          <div class="code" data-lang=".forgejo/workflows/publish.yml"><pre><code>on:
+  push:
+    branches: [main]</code></pre></div>
+          <p>When a pull request is merged, <code>main</code> receives the new commits and this trigger fires.</p>
+        </li>
+        <li>
+          <h3>Add a build check for pull requests (optional)</h3>
+          <p>This builds the branch without publishing it, so reviewers can see if it compiles. Save it as <code>.forgejo/workflows/build-check.yml</code>:</p>
+          <div class="code" data-lang=".forgejo/workflows/build-check.yml"><pre><code>name: Build check
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: docker
+    container:
+      image: dotnet6-node
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet build -c Release</code></pre></div>
+          <p>It has no <code>volumes</code> line, so it never copies anything to your publish folder. Once it has run, you can mark it as a required status check in the <code>main</code> protection rule.</p>
+        </li>
+      </ol>
+
+      <h2>Part 2: a developer's daily steps</h2>
+      <ol class="steps">
+        <li>
+          <h3>Start from the latest <code>main</code></h3>
+          <div class="code" data-lang="powershell"><pre><code>git switch main
+git pull</code></pre></div>
+        </li>
+        <li>
+          <h3>Create your own branch</h3>
+          <div class="code" data-lang="powershell"><pre><code>git switch -c feature/login</code></pre></div>
+          <p>Use a short name that says what the work is: <code>feature/login</code>, <code>fix/null-error</code>.</p>
+        </li>
+        <li>
+          <h3>Work and commit as usual</h3>
+          <div class="code" data-lang="powershell"><pre><code>git add .
+git commit -m "Add login page"</code></pre></div>
+          <p>You can commit as many times as you like. Nothing touches <code>main</code> yet.</p>
+        </li>
+        <li>
+          <h3>Push your branch (not main)</h3>
+          <div class="code" data-lang="powershell"><pre><code>git push -u origin feature/login</code></pre></div>
+        </li>
+        <li>
+          <h3>Open a pull request</h3>
+          <p>In Forgejo open the repository. A <b>New Pull Request</b> button appears after you push a branch. Or open the <b>Pull requests</b> tab, click <b>New pull request</b>, and set:</p>
+          <ul>
+            <li><b>Merge into (base):</b> <code>main</code></li>
+            <li><b>Pull from (compare):</b> <code>feature/login</code></li>
+          </ul>
+          <p>Give it a clear title and description, then click <b>Create pull request</b>. Ask a teammate to review it.</p>
+          <div class="callout note"><span class="tag">No banner?</span><div>Pushing a branch does <b>not</b> create a pull request by itself. The yellow "New Pull Request" banner only appears for a short while after your push (Forgejo's docs say within 6 hours, for the person who pushed, and only if the branch has no open pull request). If you don't see it, open the pull request yourself from the <b>Pull requests</b> tab, or go straight to this address (replace the placeholders):
+          <br><code>http://&lt;server-ip&gt;:3000/&lt;owner&gt;/&lt;repo&gt;/compare/main...&lt;your-branch&gt;</code></div></div>
+          <p><b>Pushed to a branch that already exists?</b> A pull request is tied to its branch:</p>
+          <ul>
+            <li><b>Still open:</b> new commits you push are added to it automatically. No second pull request is created. Check <b>Pull requests</b> with the filter set to <i>All</i>.</li>
+            <li><b>Merged or closed:</b> it isn't reopened. Create a new pull request for the new commits.</li>
+            <li><b>Branch equals <code>main</code>:</b> Forgejo says the branches are equal. Check with <code>git log --oneline origin/main..&lt;branch&gt;</code>. If it prints nothing, there's nothing new to merge.</li>
+          </ul>
+          <p><b>The Pull requests tab is missing?</b> The repository owner must switch it on in <i>Settings → Units → Overview</i> (the <b>Pull requests</b> unit).</p>
+          <p><b>Forgejo says there is nothing to compare?</b></p>
+          <ul>
+            <li><i>"These branches are equal"</i>: your branch has no commits that <code>main</code> lacks. Commit and push your work first.</li>
+            <li><i>No common history / unrelated histories</i>: the branch and <code>main</code> started separately. Merge <code>main</code> into your branch with <code>git pull origin main --allow-unrelated-histories --no-rebase</code>, then push again.</li>
+          </ul>
+        </li>
+        <li>
+          <h3>Keep your branch up to date</h3>
+          <p>If <code>main</code> moved on while you were working, bring those changes into your branch:</p>
+          <div class="code" data-lang="powershell"><pre><code>git fetch origin
+git merge origin/main
+# fix any conflicts, then:
+git push</code></pre></div>
+          <p>The pull request updates by itself with the new commits.</p>
+        </li>
+        <li>
+          <h3>Clean up after it is merged</h3>
+          <div class="code" data-lang="powershell"><pre><code>git switch main
+git pull
+git branch -d feature/login
+git push origin --delete feature/login    # only if Forgejo didn't delete it</code></pre></div>
+        </li>
+      </ol>
+
+      <h2>Part 3: merging a branch into <code>main</code> (the person who merges)</h2>
+      <p>This is how finished branches become the code that gets published. The web page is the easiest and works even when <code>main</code> is protected.</p>
+
+      <h3>Option A: in the Forgejo web page (recommended)</h3>
+      <ol class="steps">
+        <li>
+          <h3>Open the pull request</h3>
+          <p>Repository → <b>Pull requests</b> → click the request.</p>
+        </li>
+        <li>
+          <h3>Look at the changes</h3>
+          <p>Open the <b>Files changed</b> tab. You can add a comment on a single line. Forgejo's <a href="https://forgejo.org/docs/latest/user/pull-requests-and-git-flow/" target="_blank" rel="noopener">pull request guide</a> describes the review button on this tab, used to approve or request changes. Use it to <b>Approve</b> (or <b>Request changes</b>).</p>
+        </li>
+        <li>
+          <h3>Check the build</h3>
+          <p>If you added the build check, make sure it passed. To try the code yourself first:</p>
+          <div class="code" data-lang="powershell"><pre><code>git fetch origin
+git switch feature/login
+dotnet build</code></pre></div>
+        </li>
+        <li>
+          <h3>Merge it</h3>
+          <p>Go back to the <b>Conversation</b> tab and click the green <b>Merge</b> button. Choose a merge style, click confirm, and tick <b>delete branch</b> if offered.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Merge style</th><th>What you get on <code>main</code></th></tr></thead>
+            <tbody>
+              <tr><td>Merge commit</td><td>All the branch's commits, plus one commit that joins the branch. Keeps full history.</td></tr>
+              <tr><td>Squash</td><td>The whole branch as a <b>single</b> commit. Gives a tidy history.</td></tr>
+              <tr><td>Rebase</td><td>The branch's commits replayed one by one on top of <code>main</code>, with no merge commit.</td></tr>
+            </tbody>
+          </table></div>
+        </li>
+        <li>
+          <h3>Watch the publish</h3>
+          <p>Open the <b>Actions</b> tab. Merging changed <code>main</code>, so a <b>Publish</b> run starts. When it succeeds, the files are in your publish folder under the repo name and today's date.</p>
+        </li>
+      </ol>
+
+      <div class="callout warn"><span class="tag">Conflict</span><div>If Forgejo says the pull request has conflicts and can't be merged automatically, the author must bring <code>main</code> into the branch (Part 2, step 6), fix the conflicts, and push. The pull request then becomes mergeable.</div></div>
+
+      <h3>Option B: on the command line (only when <code>main</code> is not protected)</h3>
+      <div class="code" data-lang="powershell"><pre><code>git fetch origin
+git switch main
+git pull origin main
+git merge --no-ff origin/feature/login
+dotnet build                    # quick check before publishing
+git push origin main</code></pre></div>
+      <p>If you protected <code>main</code>, this last push is blocked on purpose. Use the web page instead.</p>
+
+      <h2>If bad code reaches <code>main</code></h2>
+      <p>Because <code>main</code> is published automatically, fix it with a new commit that undoes the change. Don't rewrite history or force-push.</p>
+      <div class="code" data-lang="powershell"><pre><code>git log --oneline -5                 # find the bad merge commit
+git revert -m 1 &lt;merge-commit-hash&gt;   # undo a merge commit
+git revert &lt;commit-hash&gt;              # undo an ordinary commit
+git push origin main                 # or do it through a pull request if main is protected</code></pre></div>
+
+      <h2>Branch commands at a glance</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>git branch</code></td><td>Lists your local branches. The current one has a star.</td></tr>
+          <tr><td><code>git branch -a</code></td><td>Lists local and server branches.</td></tr>
+          <tr><td><code>git switch &lt;branch&gt;</code></td><td>Moves to an existing branch.</td></tr>
+          <tr><td><code>git switch -c &lt;branch&gt;</code></td><td>Creates a branch and moves to it.</td></tr>
+          <tr><td><code>git push -u origin &lt;branch&gt;</code></td><td>Sends the branch to the server and links it.</td></tr>
+          <tr><td><code>git merge &lt;branch&gt;</code></td><td>Brings another branch's commits into the current one.</td></tr>
+          <tr><td><code>git branch -d &lt;branch&gt;</code></td><td>Deletes a merged local branch.</td></tr>
+          <tr><td><code>git push origin --delete &lt;branch&gt;</code></td><td>Deletes the branch on the server.</td></tr>
+          <tr><td><code>git fetch --prune</code></td><td>Refreshes the server's branch list and forgets deleted ones.</td></tr>
+          <tr><td><code>git status</code></td><td>Shows which branch you are on. Check before you commit.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Create a branch for every piece of work.</li>
+          <li>Run <code>git pull</code> on <code>main</code> before you start a new branch.</li>
+          <li>Merge only through reviewed pull requests.</li>
+          <li>Delete a branch after it is merged.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't commit straight to <code>main</code>. Run <code>git status</code> to check your branch.</li>
+          <li>Don't force-push (<code>--force</code>) a shared branch.</li>
+          <li>Don't merge your own unreviewed work when you have a teammate to ask.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Work on several branches and switch between them.</li>
+          <li>Merge <code>main</code> into your branch as often as you like to stay current.</li>
+          <li>Publish only from <code>main</code> while PRs just run a build check.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Push directly to <code>main</code> once it is protected.</li>
+          <li>Merge a pull request that still has conflicts or a failed required check.</li>
+          <li>Switch branches with uncommitted changes that clash. Commit or stash first with <code>git stash</code>.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== WINDOWS SERVER -->
+    <section class="panel" id="windows-server" data-title="Windows Server" data-sub="Git, Hyper-V VM, runner options">
+      <div class="panel-head">
+        <span class="eyebrow">Windows Server</span>
+        <h1>Install on Windows Server</h1>
+        <p class="lead">Git installs natively. Forgejo and GitLab go inside a Linux VM, and the runner can live in that VM or run directly on Windows.</p>
+      </div>
+
+      <div class="callout danger"><span class="tag">Why a VM</span><div>Forgejo dropped Windows support in 2024 and publishes no Windows binaries. GitLab doesn't support Windows. Docker Desktop isn't available on Windows Server, and Windows Server runs Windows containers, not Linux ones. A Linux VM on Hyper-V sidesteps all three.</div></div>
+
+      <ol class="steps">
+        <li>
+          <h3>Install Git on the server (first)</h3>
+          <p>Download the 64-bit installer from <a href="https://git-scm.com/download/win" target="_blank" rel="noopener">git-scm.com</a>, then install it silently from an elevated PowerShell:</p>
+          <div class="code" data-lang="powershell"><pre><code># replace the file name with the installer you downloaded
+.\Git-x.y.z-64-bit.exe /VERYSILENT /NORESTART
+
+# open a NEW PowerShell window, then check
+git --version
+git config --global user.name  "Your Name"
+git config --global user.email "you@example.com"</code></pre></div>
+          <p>If <code>winget</code> exists on your Server version, <code>winget install --id Git.Git -e --source winget</code> also works.</p>
+        </li>
+        <li>
+          <h3>Enable Hyper-V</h3>
+          <div class="code" data-lang="powershell"><pre><code>Install-WindowsFeature -Name Hyper-V -IncludeManagementTools -Restart</code></pre></div>
+          <p>The server restarts. If the Windows Server itself is a virtual machine, the outer host must allow nested virtualisation first: <code>Set-VMProcessor -VMName &lt;server VM&gt; -ExposeVirtualizationExtensions $true</code>.</p>
+        </li>
+        <li>
+          <h3>Create a virtual switch</h3>
+          <p>An external switch lets other PCs reach the VM. Find your adapter name first:</p>
+          <div class="code" data-lang="powershell"><pre><code>Get-NetAdapter
+New-VMSwitch -Name "External" -NetAdapterName "Ethernet" -AllowManagementOS $true</code></pre></div>
+        </li>
+        <li>
+          <h3>Create the Ubuntu VM</h3>
+          <p>Download an Ubuntu Server ISO (22.04 or 24.04 LTS) to <code>D:\ISO</code>. Size the VM for what you will install: about 2 GB RAM for Forgejo, <b>8 GB or more for GitLab</b> (GitLab needs at least 4 GB).</p>
+          <div class="code" data-lang="powershell"><pre><code>$vm = "git-server"
+New-VM -Name $vm -Generation 2 -MemoryStartupBytes 8GB `
+  -NewVHDPath "D:\VMs\$vm.vhdx" -NewVHDSizeBytes 100GB -SwitchName "External"
+Set-VMProcessor -VMName $vm -Count 4
+Set-VMMemory -VMName $vm -DynamicMemoryEnabled $false
+Set-VMFirmware -VMName $vm -SecureBootTemplate MicrosoftUEFICertificateAuthority
+Add-VMDvdDrive -VMName $vm -Path "D:\ISO\ubuntu-live-server-amd64.iso"
+Set-VMFirmware -VMName $vm -FirstBootDevice (Get-VMDvdDrive -VMName $vm)
+Start-VM -Name $vm
+vmconnect.exe localhost $vm</code></pre></div>
+          <p>Change the ISO file name to match yours. The last line opens the VM's console so you can run the Ubuntu installer. Tick <b>Install OpenSSH server</b> when asked.</p>
+        </li>
+        <li>
+          <h3>Give the VM a fixed address</h3>
+          <p>Inside Ubuntu run <code>ip a</code> to see its IP. Reserve that address in your router or DHCP server, or set a static IP. Everyone's remote URLs and the runner will use it.</p>
+        </li>
+        <li>
+          <h3>Install Forgejo or GitLab inside the VM</h3>
+          <p>From here you're on Linux. Follow the <a href="#linux-server">Linux server</a> tab (Git, then Forgejo) or the <a href="#gitlab">GitLab</a> tab, run inside the VM.</p>
+        </li>
+      </ol>
+
+      <h2>Install the runner: two options</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Option A: runner in the Linux VM (recommended)</h3>
+          <p>Follow the runner steps in the <a href="#linux-server">Linux server</a> tab. It's the supported setup and jobs run isolated in Docker.</p>
+          <p>Files are published onto the VM's disk, not onto the Windows Server. To get them to Windows, add a last workflow step that copies them over SMB or <code>scp</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Option B: community runner on Windows</h3>
+          <p>Forgejo's FAQ notes a community-built Windows version of the runner. It runs jobs directly on Windows in <b>host</b> mode, so the job can publish straight into <code>D:\SYSTEM\PUBLISH</code>.</p>
+          <p>The Forgejo project doesn't build or test it. Use it only for repos you trust.</p>
+        </div>
+      </div>
+
+      <h3>Option B steps</h3>
+      <ol class="steps">
+        <li>
+          <h3>Install what jobs will need, on the server</h3>
+          <p>Git (done above), the <b>.NET 6 SDK</b>, and <b>Node.js</b>. The checkout action needs Node, and in host mode there is no container to provide it.</p>
+        </li>
+        <li>
+          <h3>Download the community Windows runner</h3>
+          <p>Find the link from the <a href="https://www.forgejo.org/faq" target="_blank" rel="noopener">Forgejo FAQ</a>. Save <code>forgejo-runner.exe</code> to <code>D:\Forgejo-Runner</code>.</p>
+        </li>
+        <li>
+          <h3>Register it with a host label</h3>
+          <p>Get a registration token in Forgejo (<i>Settings → Actions → Runners</i>), then:</p>
+          <div class="code" data-lang="powershell"><pre><code>cd D:\Forgejo-Runner
+.\forgejo-runner.exe register --no-interactive `
+  --instance http://&lt;FORGEJO-VM-IP&gt;:3000 `
+  --token &lt;TOKEN&gt; --name &lt;your-runner-name&gt; `
+  --labels "windows:host"
+.\forgejo-runner.exe daemon</code></pre></div>
+          <p>The runner should show <b>Idle</b> in Forgejo. Leave the window open for now.</p>
+        </li>
+        <li>
+          <h3>Start it at boot (optional)</h3>
+          <div class="code" data-lang="powershell"><pre><code>schtasks /create /tn "ForgejoRunner" /sc onstart /ru SYSTEM `
+  /tr "cmd /c cd /d D:\Forgejo-Runner &amp;&amp; D:\Forgejo-Runner\forgejo-runner.exe daemon"</code></pre></div>
+        </li>
+        <li>
+          <h3>Use a host-mode workflow</h3>
+          <p>No container is involved, so there is no <code>container:</code> block and no volume mount. This workflow copies straight to the Windows folder. I haven't been able to test it on a Windows runner, so treat it as a starting point:</p>
+          <div class="code" data-lang=".forgejo/workflows/publish.yml"><pre><code>name: Publish
+on:
+  push:
+    branches: [main]
+
+jobs:
+  publish:
+    runs-on: windows
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet clean
+      - run: dotnet publish -c Release -o out
+      - name: Copy to D:\SYSTEM\PUBLISH
+        shell: cmd
+        run: |
+          for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd"') do set DATE=%%i
+          set REPO=%GITHUB_REPOSITORY:*/=%
+          robocopy out "D:\SYSTEM\PUBLISH\%REPO%\%DATE%" /E /NFL /NDL /NJH /NJS
+          if errorlevel 8 exit /b 1
+          exit /b 0
+
+      - name: Keep only the latest 5 publishes
+        shell: cmd
+        run: |
+          set REPO=%GITHUB_REPOSITORY:*/=%
+          powershell -NoProfile -Command "Get-ChildItem 'D:\SYSTEM\PUBLISH\%REPO%' -Directory | Sort-Object Name -Descending | Select-Object -Skip 5 | Remove-Item -Recurse -Force"
+          exit /b 0</code></pre></div>
+          <p>The last step deletes every folder for this repo except the newest 5. It only looks inside <code>D:\SYSTEM\PUBLISH\&lt;repo name&gt;</code>. I haven't tested it on a Windows runner.</p>
+          <p><code>robocopy</code> returns 1 when it copies files, so the last lines turn that into a success. There is a reported problem where Windows PowerShell 5.1 refuses the runner's extensionless script files. If your plain <code>run:</code> steps fail for that reason, give those steps <code>shell: cmd</code> too.</p>
+        </li>
+      </ol>
+
+      <div class="callout danger"><span class="tag">Security</span><div>Host mode has no isolation. A job runs as a normal process on your server and could damage it. Don't use a host runner for repositories you don't fully trust.</div></div>
+
+      <h2>Official references</h2>
+      <ul>
+        <li><a href="https://forgejo.org/docs/latest/admin/installation/binary/" target="_blank" rel="noopener">Forgejo: installation from binary</a></li>
+        <li><a href="https://docs.docker.com/desktop/troubleshoot-and-support/faqs/windowsfaqs/" target="_blank" rel="noopener">Docker Desktop on Windows Server: not supported</a></li>
+        <li><a href="https://docs.gitlab.com/install/package/ubuntu" target="_blank" rel="noopener">GitLab: Linux package on Ubuntu</a></li>
+      </ul>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Install Git on the server before anything else.</li>
+          <li>Run Forgejo or GitLab in a Linux VM with a fixed IP.</li>
+          <li>Turn on virtualization in the BIOS/UEFI first.</li>
+          <li>Give the VM enough RAM for what it runs (GitLab: 8 GB or more).</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't try to run the Forgejo server <code>.exe</code> or GitLab on Windows Server directly.</li>
+          <li>Don't install Docker Desktop on Windows Server.</li>
+          <li>Don't use host-mode runners for untrusted code.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Run the runner in the VM (isolated) or on Windows (host mode).</li>
+          <li>Publish straight to <code>D:\SYSTEM\PUBLISH</code> with the host-mode runner.</li>
+          <li>Make the VM start with the server: <code>Set-VM -Name git-server -AutomaticStartAction Start</code>.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Use <code>docker:</code> labels on a Windows host runner. Linux container jobs need Linux.</li>
+          <li>Expect Forgejo's team to support the Windows runner build.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== LINUX SERVER -->
+    <section class="panel" id="linux-server" data-title="Linux server" data-sub="Git, Forgejo, runner, publish">
+      <div class="panel-head">
+        <span class="eyebrow">Linux server</span>
+        <h1>Install on a Linux server</h1>
+        <p class="lead">Debian or Ubuntu commands are shown, with the Red Hat family alternative where it differs. This is also what you run inside a Windows Server VM.</p>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <h3>Install Git first</h3>
+          <div class="code" data-lang="bash"><pre><code># Debian / Ubuntu
+sudo apt update
+sudo apt install -y git git-lfs
+
+# Fedora / RHEL family
+sudo dnf install -y git git-lfs
+
+git --version
+git config --global user.name  "Your Name"
+git config --global user.email "you@example.com"</code></pre></div>
+        </li>
+        <li>
+          <h3>Install Docker Engine (only for Docker-based setups)</h3>
+          <p>Skip this if you will use the Forgejo binary and the runner binary with no containers. The runner jobs in this guide need Docker.</p>
+          <div class="code" data-lang="bash"><pre><code>curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER      # log out and back in afterwards
+docker run --rm hello-world</code></pre></div>
+          <p>Prefer reading before piping a script to a shell? Docker's own install docs list the same steps by distribution.</p>
+        </li>
+      </ol>
+
+      <h2>Forgejo server: choose one</h2>
+
+      <h3>Option 1: from the official binary (no Docker)</h3>
+      <ol class="steps">
+        <li>
+          <h3>Download and verify the binary</h3>
+          <p>Get the binary for your CPU from <a href="https://forgejo.org/download/" target="_blank" rel="noopener">forgejo.org/download</a> and verify its GPG signature as described there. Then install it:</p>
+          <div class="code" data-lang="bash"><pre><code># replace x.y.z with the version you downloaded
+sudo cp forgejo-x.y.z-linux-amd64 /usr/local/bin/forgejo
+sudo chmod 755 /usr/local/bin/forgejo</code></pre></div>
+        </li>
+        <li>
+          <h3>Create the git user</h3>
+          <div class="code" data-lang="bash"><pre><code># Debian / Ubuntu
+sudo adduser --system --shell /bin/bash --gecos 'Git Version Control' \
+  --group --disabled-password --home /home/git git
+
+# other distributions
+sudo groupadd --system git
+sudo useradd --system --shell /bin/bash --comment 'Git Version Control' \
+  --gid git --home-dir /home/git --create-home git</code></pre></div>
+          <p>Forgejo runs as this user. When you clone over SSH, the <code>git</code> before the <code>@</code> in the URL is this user.</p>
+        </li>
+        <li>
+          <h3>Create the folders</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo mkdir /var/lib/forgejo
+sudo chown git:git /var/lib/forgejo && sudo chmod 750 /var/lib/forgejo
+sudo mkdir /etc/forgejo
+sudo chown root:git /etc/forgejo && sudo chmod 770 /etc/forgejo</code></pre></div>
+          <p><code>/var/lib/forgejo</code> holds your data and repositories. <code>/etc/forgejo</code> holds the config.</p>
+        </li>
+        <li>
+          <h3>Install the systemd service and start it</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo wget -O /etc/systemd/system/forgejo.service \
+  https://codeberg.org/forgejo/forgejo/raw/branch/forgejo/contrib/systemd/forgejo.service
+sudo systemctl daemon-reload
+sudo systemctl enable forgejo.service
+sudo systemctl start forgejo.service</code></pre></div>
+          <p>The default database is SQLite, so there's nothing else to set up. For MySQL, MariaDB or PostgreSQL, edit the service file first and uncomment the matching <code>Wants=</code> and <code>After=</code> lines.</p>
+        </li>
+        <li>
+          <h3>Open the firewall and run the web setup</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo ufw allow 3000/tcp</code></pre></div>
+          <p>Browse to <code>http://&lt;server-ip&gt;:3000</code>. Set <b>Server Domain</b> to the server's name or IP and <b>Base URL</b> to <code>http://&lt;server-ip&gt;:3000/</code>. Create the administrator account now.</p>
+        </li>
+        <li>
+          <h3>Lock the config</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo chmod 750 /etc/forgejo
+sudo chmod 640 /etc/forgejo/app.ini</code></pre></div>
+          <p>After the installer finishes, Forgejo no longer needs to write its config.</p>
+        </li>
+      </ol>
+      <div class="callout note"><span class="tag">Stuck?</span><div>Check <code>systemctl status forgejo.service</code>. For more detail, <code>journalctl -n 100 --unit forgejo.service</code> prints the last 100 log lines.</div></div>
+
+      <h3>Option 2: with Docker</h3>
+      <p>Same compose file as the Windows PC, using a folder on disk instead of a named volume. Save it as <code>~/forgejo/docker-compose.yml</code>:</p>
+      <div class="code" data-lang="docker-compose.yml"><pre><code>services:
+  server:
+    image: codeberg.org/forgejo/forgejo:17
+    container_name: forgejo
+    restart: always
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+    volumes:
+      - ./forgejo:/data
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "3000:3000"
+      - "2222:22"</code></pre></div>
+      <div class="code" data-lang="bash"><pre><code>cd ~/forgejo
+docker compose up -d
+sudo ufw allow 3000/tcp</code></pre></div>
+      <p>Then open <code>http://&lt;server-ip&gt;:3000</code> and run the web setup. Keep a major-version tag like <code>17</code> and check the Forgejo docs for the current one.</p>
+
+      <h2>Forgejo runner on Linux</h2>
+      <p>Install it after Forgejo is running and you have a registration token from <i>Settings → Actions → Runners</i>. Enable Actions for the repo first, as in the Runner setup tab. Use the server's real IP (not <code>localhost</code>) as the instance address.</p>
+
+      <h3>Option 1: runner in Docker (simplest)</h3>
+      <div class="card name-note"><p>Your runner name from the Runner setup tab is used here too: <b class="var-runner">my-runner</b>. Change it there.</p></div>
+      <div class="code" data-lang="bash"><pre><code>mkdir -p ~/forgejo-runner && cd ~/forgejo-runner
+sudo mkdir -p /srv/publish
+
+# register (as root, so the volume needs no permission fix)
+docker run --rm -it --user 0 -v <span class="var-runner">my-runner</span>:/data data.forgejo.org/forgejo/runner:13 \
+  forgejo-runner register --no-interactive \
+  --instance http://&lt;SERVER-IP&gt;:3000 \
+  --token &lt;TOKEN&gt; --name <span class="var-runner">my-runner</span> \
+  --labels "docker:docker://node:20-bookworm"
+
+# config file, then allow the publish folder to be mounted into jobs
+docker run --rm data.forgejo.org/forgejo/runner:13 forgejo-runner generate-config &gt; config.yml</code></pre></div>
+      <p>Edit <code>config.yml</code> and set, using spaces:</p>
+      <div class="code" data-lang="config.yml"><pre><code>container:
+  valid_volumes:
+    - /srv/publish</code></pre></div>
+      <div class="code" data-lang="bash"><pre><code>docker run -d --name <span class="var-runner">my-runner</span> --restart always --user 0 \
+  -v <span class="var-runner">my-runner</span>:/data \
+  -v $PWD/config.yml:/config.yml \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  data.forgejo.org/forgejo/runner:13 forgejo-runner daemon -c /config.yml
+
+docker logs --tail 20 <span class="var-runner">my-runner</span></code></pre></div>
+      <p>On Linux, <code>host.docker.internal</code> doesn't exist by default, which is why the commands use the server IP. The runner should turn <b>Idle</b> in Forgejo.</p>
+
+      <h3>Option 2: runner as a binary with systemd</h3>
+      <ol class="steps">
+        <li>
+          <h3>Download, verify and install</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo apt install -y curl jq gnupg
+export ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+export RUNNER_VERSION=$(curl -X 'GET' https://data.forgejo.org/api/v1/repos/forgejo/runner/releases/latest | jq .name -r | cut -c 2-)
+export FORGEJO_URL="https://code.forgejo.org/forgejo/runner/releases/download/v${RUNNER_VERSION}/forgejo-runner-${RUNNER_VERSION}-linux-${ARCH}"
+wget -O forgejo-runner ${FORGEJO_URL} || curl -o forgejo-runner ${FORGEJO_URL}
+
+wget -O forgejo-runner.asc ${FORGEJO_URL}.asc || curl -o forgejo-runner.asc ${FORGEJO_URL}.asc
+gpg --keyserver hkps://keys.openpgp.org --recv EB114F5E6C0DC2BCDD183550A4B61A2DC5923710
+gpg --verify forgejo-runner.asc forgejo-runner &amp;&amp; echo "✓ Verified" || echo "✗ Failed"
+
+chmod +x forgejo-runner
+sudo cp forgejo-runner /usr/local/bin/forgejo-runner
+forgejo-runner -v</code></pre></div>
+        </li>
+        <li>
+          <h3>Create the runner user and give it Docker access</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo useradd --create-home runner
+sudo usermod -aG docker runner</code></pre></div>
+          <p>Docker (or Podman) must be installed for <code>docker:</code> labels. Forgejo's docs describe a rootless Podman setup if you'd rather not give the runner Docker access.</p>
+        </li>
+        <li>
+          <h3>Register as the runner user</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo -u runner -H bash -c 'cd ~ &amp;&amp; forgejo-runner register --no-interactive \
+  --instance http://&lt;SERVER-IP&gt;:3000 --token &lt;TOKEN&gt; \
+  --name <span class="var-runner">my-runner</span> --labels "docker:docker://node:20-bookworm"'
+sudo -u runner -H bash -c 'cd ~ &amp;&amp; forgejo-runner generate-config &gt; config.yml'</code></pre></div>
+          <p>Add <code>/srv/publish</code> under <code>container: valid_volumes:</code> in <code>/home/runner/config.yml</code> if you want to publish to a host folder.</p>
+        </li>
+        <li>
+          <h3>Run it as a service</h3>
+          <p>Create <code>/etc/systemd/system/forgejo-runner.service</code>:</p>
+          <div class="code" data-lang="forgejo-runner.service"><pre><code>[Unit]
+Description=Forgejo Runner
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=runner
+WorkingDirectory=/home/runner
+ExecStart=/usr/local/bin/forgejo-runner daemon -c /home/runner/config.yml
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target</code></pre></div>
+          <div class="code" data-lang="bash"><pre><code>sudo systemctl daemon-reload
+sudo systemctl enable --now forgejo-runner
+sudo systemctl status forgejo-runner</code></pre></div>
+          <p>This unit is my own simple version. Forgejo's docs ship a <code>forgejo-runner.service</code> file you can use instead.</p>
+        </li>
+      </ol>
+
+      <h2>Publish on Linux</h2>
+      <p>The workflow is the same as in the Auto-publish tab, with a Linux folder in place of the Windows one. First build the job image (the checkout action needs Node):</p>
+      <div class="code" data-lang="bash"><pre><code>docker build -t dotnet6-node - &lt;&lt;'EOF'
+FROM mcr.microsoft.com/dotnet/sdk:6.0
+COPY --from=node:20-bookworm /usr/local/bin/node /usr/local/bin/node
+EOF</code></pre></div>
+      <p>Then in <code>.forgejo/workflows/publish.yml</code> change only the volume line:</p>
+      <div class="code" data-lang=".forgejo/workflows/publish.yml"><pre><code>    container:
+      image: dotnet6-node
+      volumes:
+        - /srv/publish:/deploy</code></pre></div>
+      <p>Everything else stays the same, including the <b>keep the latest 5</b> cleanup step from the Auto-publish tab (it works unchanged, because the mount point inside the job is still <code>/deploy</code>). Output lands in <code>/srv/publish/&lt;repo&gt;/&lt;yyyy-mm-dd&gt;/</code> on the server.</p>
+
+      <h2>Official references</h2>
+      <ul>
+        <li><a href="https://forgejo.org/docs/latest/admin/installation/binary/" target="_blank" rel="noopener">Forgejo: installation from binary</a></li>
+        <li><a href="https://forgejo.org/docs/latest/admin/actions/installation/binary/" target="_blank" rel="noopener">Forgejo runner: installation from binary</a></li>
+        <li><a href="https://docs.gitlab.com/install/package/ubuntu" target="_blank" rel="noopener">GitLab: Linux package on Ubuntu</a></li>
+      </ul>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Install Git first, then Forgejo, then the runner.</li>
+          <li>Use the server's IP or DNS name as the runner's instance address.</li>
+          <li>Open port 3000 in the firewall so other PCs can reach Forgejo.</li>
+          <li>Lock <code>/etc/forgejo</code> once setup is done.</li>
+          <li>Read binary-runner logs with <code>journalctl -u forgejo-runner.service</code>.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't use <code>localhost</code> as the instance address from a runner container.</li>
+          <li>Don't run Forgejo as root. Use the <code>git</code> user.</li>
+          <li>Don't use <code>latest</code> for the Forgejo image.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Choose between the binary and Docker for Forgejo, and for the runner.</li>
+          <li>Use MySQL, MariaDB or PostgreSQL instead of SQLite.</li>
+          <li>Run the runner on a different machine from Forgejo.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Mount a host folder into jobs unless it is in <code>valid_volumes</code>.</li>
+          <li>Use Docker-labelled jobs on a runner that can't reach Docker.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== GITLAB -->
+    <section class="panel" id="gitlab" data-title="GitLab" data-sub="Linux, Windows Server, Windows PC">
+      <div class="panel-head">
+        <span class="eyebrow">GitLab</span>
+        <h1>Install GitLab</h1>
+        <p class="lead">GitLab is much heavier than Forgejo and is built for Linux. Install Git first, then pick the section for your platform.</p>
+      </div>
+
+      <div class="table-wrap"><table>
+        <thead><tr><th>Platform</th><th>Support</th><th>How</th></tr></thead>
+        <tbody>
+          <tr><td>Linux server</td><td>Official</td><td>Linux package (Omnibus), or Docker</td></tr>
+          <tr><td>Windows Server</td><td>Not supported</td><td>Run it inside a Linux VM on Hyper-V</td></tr>
+          <tr><td>Windows PC</td><td>Docker Desktop is not officially supported</td><td>Docker Desktop with named volumes (works for local testing)</td></tr>
+        </tbody>
+      </table></div>
+      <p>Requirements: at least <b>4 GB of RAM</b> (8 GB is more comfortable), about 10 GB of disk, and 3 to 5 minutes for the first start.</p>
+
+      <h2>Linux server: Linux package (recommended)</h2>
+      <p>The commands below are for Ubuntu 22.04 or 24.04. See GitLab's own install page for other distributions.</p>
+      <ol class="steps">
+        <li>
+          <h3>Install Git first</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo apt update
+sudo apt install -y git
+git --version</code></pre></div>
+        </li>
+        <li>
+          <h3>Install dependencies and open the firewall</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo apt install -y curl openssh-server ca-certificates
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable</code></pre></div>
+          <p>Run <code>sudo ufw allow OpenSSH</code> before <code>ufw enable</code>, or you can lock yourself out of an SSH session.</p>
+        </li>
+        <li>
+          <h3>Add the GitLab package repository</h3>
+          <div class="code" data-lang="bash"><pre><code>curl --location "https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.deb.sh" | sudo bash</code></pre></div>
+          <p>That is the Community Edition repository (free). If you'd rather read the script first, download it, read it, then run it.</p>
+        </li>
+        <li>
+          <h3>Install GitLab with your address</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo EXTERNAL_URL="http://&lt;server-ip-or-name&gt;" apt install -y gitlab-ce</code></pre></div>
+          <p>Use <code>http://</code> with the server's IP or hostname on a local network. Use <code>https://</code> with a real domain if you want GitLab to set up TLS. This takes several minutes and starts GitLab automatically.</p>
+        </li>
+        <li>
+          <h3>Sign in</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo cat /etc/gitlab/initial_root_password</code></pre></div>
+          <p>Browse to your <code>EXTERNAL_URL</code> and sign in as <code>root</code> with that password. Change it right away, because the file is deleted automatically after 24 hours.</p>
+        </li>
+        <li>
+          <h3>Check it</h3>
+          <div class="code" data-lang="bash"><pre><code>sudo gitlab-ctl status</code></pre></div>
+          <p>If you see a 502 page just after install, wait a few minutes and reload. To change the address later, edit <code>external_url</code> in <code>/etc/gitlab/gitlab.rb</code> and run <code>sudo gitlab-ctl reconfigure</code>.</p>
+        </li>
+      </ol>
+
+      <h3>Red Hat family (RHEL, Alma, Rocky, Oracle Linux)</h3>
+      <div class="code" data-lang="bash"><pre><code>sudo dnf install -y git curl policycoreutils openssh-server perl
+sudo systemctl enable --now sshd
+sudo firewall-cmd --permanent --add-service=http --add-service=https
+sudo firewall-cmd --reload
+curl --location "https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.rpm.sh" | sudo bash
+sudo EXTERNAL_URL="http://&lt;server-ip-or-name&gt;" dnf install -y gitlab-ce</code></pre></div>
+      <p>Check GitLab's install page for your exact release, since supported versions and package names change.</p>
+
+      <h2>Windows Server: use a Linux VM</h2>
+      <p>GitLab doesn't support Windows, and Docker Desktop isn't available on Windows Server. Do this instead:</p>
+      <ol class="steps">
+        <li><h3>Install Git on the Windows Server</h3><p>See the <a href="#windows-server">Windows Server</a> tab, step 1.</p></li>
+        <li><h3>Create an Ubuntu VM on Hyper-V</h3><p>Same tab, steps 2 to 5. Give the VM <b>at least 8 GB of RAM</b>, 4 CPUs and 100 GB of disk for GitLab.</p></li>
+        <li><h3>Install GitLab inside the VM</h3><p>Follow the Linux package steps above, inside Ubuntu. Then reach GitLab from any PC at the VM's IP address.</p></li>
+      </ol>
+
+      <h2>Windows PC: Docker Desktop (local testing)</h2>
+      <div class="callout warn"><span class="tag">Unsupported</span><div>GitLab says Docker for Windows isn't officially supported, because of known volume-permission problems. The compose file below uses <b>named volumes</b>, which avoids the folder-mount problems, but you're on your own if something breaks. Use it for local testing, not for a team.</div></div>
+      <p>Install Git and Docker Desktop first, then save this as <code>D:\GitLab\docker-compose.yml</code>:</p>
+      <div class="code" data-lang="docker-compose.yml"><pre><code>services:
+  gitlab:
+    image: gitlab/gitlab-ce:latest
+    container_name: gitlab
+    restart: always
+    hostname: localhost
+    shm_size: "256m"
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://localhost:8929'
+        gitlab_rails['gitlab_shell_ssh_port'] = 2224
+    ports:
+      - "8929:8929"
+      - "2224:22"
+    volumes:
+      - gitlab_config:/etc/gitlab
+      - gitlab_logs:/var/log/gitlab
+      - gitlab_data:/var/opt/gitlab
+
+volumes:
+  gitlab_config:
+  gitlab_logs:
+  gitlab_data:</code></pre></div>
+      <div class="code" data-lang="powershell"><pre><code>cd D:\GitLab
+docker compose up -d
+# wait until "docker ps" shows (healthy), then:
+docker exec -it gitlab grep 'Password:' /etc/gitlab/initial_root_password</code></pre></div>
+      <p>Sign in at <code>http://localhost:8929</code> as <code>root</code> and change the password straight away. Use <code>docker compose stop</code> and <code>docker compose start</code> to free RAM when you're not using it.</p>
+
+      <h3>On a Linux server with Docker</h3>
+      <p>GitLab's Docker images are supported on Linux. The same compose file works. Change <code>external_url</code> and <code>hostname</code> to the server's address, and open the ports you publish.</p>
+
+      <h2>Push your project to GitLab</h2>
+      <div class="code" data-lang="bash"><pre><code>git remote add origin http://&lt;gitlab-address&gt;/&lt;user&gt;/&lt;project&gt;.git
+git branch -M main
+git push -u origin main</code></pre></div>
+      <p>Create the project first with <b>New project → Create blank project</b> and untick "Initialize repository with a README". If the password is rejected, create a Personal Access Token (profile picture → <i>Preferences → Access Tokens</i>, scope <code>write_repository</code>) and use it as the password.</p>
+      <div class="callout note"><span class="tag">CI</span><div>GitLab has its own CI program, GitLab Runner, which is not the Forgejo runner. The runner steps in this guide are for Forgejo only.</div></div>
+
+      <div class="rules">
+        <div class="rule do"><h4>Do</h4><ul>
+          <li>Install Git, then GitLab.</li>
+          <li>Change the root password straight after the first sign-in.</li>
+          <li>Give GitLab at least 4 GB of RAM, and 8 GB if you can.</li>
+        </ul></div>
+        <div class="rule dont"><h4>Don't</h4><ul>
+          <li>Don't install GitLab on Windows Server directly.</li>
+          <li>Don't rely on Docker Desktop on Windows for a team server.</li>
+          <li>Don't run <code>ufw enable</code> before allowing SSH.</li>
+        </ul></div>
+        <div class="rule can"><h4>You can</h4><ul>
+          <li>Run GitLab on Linux with the package or with Docker.</li>
+          <li>Run it in a Hyper-V VM on Windows Server.</li>
+          <li>Change <code>external_url</code> later and run <code>gitlab-ctl reconfigure</code>.</li>
+        </ul></div>
+        <div class="rule cant"><h4>You can't</h4><ul>
+          <li>Run the Forgejo runner against GitLab.</li>
+          <li>Read the initial root password after 24 hours. Reset it instead.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== 11 · TROUBLESHOOTING -->
+    <section class="panel" id="troubleshooting" data-title="Troubleshooting" data-sub="Errors and their fixes">
+      <div class="panel-head">
+        <span class="eyebrow">Fix it fast</span>
+        <h1>Errors and how to fix them</h1>
+        <p class="lead">Each row is an error from the setup or one you are likely to meet on a server. Find the message, apply the fix.</p>
+      </div>
+
+      <h2>Git and Forgejo</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Message or symptom</th><th>Cause and fix</th></tr></thead>
+        <tbody>
+          <tr><td><code>curl: (43) A libcurl function was given a bad argument</code></td><td>From git: a broken proxy or SSL setting. Check <code>git config --list --show-origin</code> and unset <code>http.proxy</code>, <code>https.proxy</code>, <code>http.sslBackend</code>. From a typed command: in PowerShell use <code>curl.exe</code> (plain <code>curl</code> is an alias) and check your quoting.</td></tr>
+          <tr><td><code>Credentials are incorrect or have expired</code> / <code>Authentication failed</code> when pushing</td><td>The saved login for that server is wrong, or the account can't write to the repo. (1) Remove the saved entry: <code>"protocol=http`nhost=&lt;server-ip&gt;:3000`n" | git credential reject</code>. (2) Create an access token on the account you push with. (3) Push again and use the token as the password. (4) If it is not the owner's account, add it under <i>Settings → Collaborators</i> with Write access. (5) Check <code>git remote -v</code> for an old username inside the URL.</td></tr>
+          <tr><td>Can't open <code>http://&lt;server&gt;:3000</code> from another PC</td><td>A firewall is blocking it. Linux: <code>sudo ufw allow 3000/tcp</code>. Also check <code>systemctl status forgejo.service</code> or <code>docker ps</code>.</td></tr>
+          <tr><td>On Linux the runner can't reach <code>host.docker.internal</code></td><td>That name doesn't exist by default on Linux Docker. Use the server's IP in <code>--instance</code>.</td></tr>
+          <tr><td>Docker or Linux containers don't work on Windows Server</td><td>Docker Desktop isn't available on Windows Server and Linux containers aren't supported there. Run a Linux VM on Hyper-V and use the Linux steps inside it.</td></tr>
+          <tr><td>Locked out after <code>ufw enable</code></td><td>SSH wasn't allowed first. Run <code>sudo ufw allow OpenSSH</code> before enabling the firewall.</td></tr>
+          <tr><td><code>! [rejected] main -> main (fetch first)</code> or <code>(non-fast-forward)</code></td><td>The server already has commits your PC lacks (often an auto-created README). Run <code>git pull origin main --allow-unrelated-histories --no-rebase</code>, fix any conflict, then <code>git push -u origin main</code>. Details in the Git commands tab.</td></tr>
+          <tr><td><code>The current branch main has no upstream branch</code> / <code>There is no tracking information</code></td><td>Link the branch once with <code>git push -u origin main</code> (after the rejection is fixed), or <code>git branch --set-upstream-to=origin/main main</code>.</td></tr>
+          <tr><td><code>warning: use of unencrypted HTTP remote URLs is not recommended</code></td><td>Only a warning. The remote uses <code>http://</code>. Acceptable on a trusted LAN, but use HTTPS if the server is reachable from outside.</td></tr>
+          <tr><td>Push to <code>main</code> is refused: protected branch / hook declined</td><td>Someone protected <code>main</code>. Push your own branch (<code>git push -u origin feature/name</code>) and open a pull request instead.</td></tr>
+          <tr><td>Pull request can't be merged: conflicts</td><td>Merge <code>main</code> into your branch locally (<code>git fetch origin</code>, <code>git merge origin/main</code>), fix the conflict markers, commit and push.</td></tr>
+          <tr><td><code>error: Your local changes would be overwritten</code> when switching branch</td><td>Commit your changes first, or park them with <code>git stash</code> and bring them back with <code>git stash pop</code>.</td></tr>
+          <tr><td>Old publish folders aren't being deleted</td><td>Check the cleanup step's log in the Actions tab. It must come after the copy step, and the folder names must sort by date (<code>yyyy-mm-dd</code>). Remember that same-day publishes share one folder.</td></tr>
+          <tr><td>Cleanup deleted more than expected</td><td>It removes every folder inside this repo's publish folder beyond the newest 5, including any you added by hand. Keep manual files outside <code>&lt;publish folder&gt;/&lt;repo&gt;</code>. Deleted folders can't be recovered.</td></tr>
+          <tr><td><code>The current branch &lt;name&gt; has no upstream branch</code> on a brand-new branch</td><td>Normal for the first push of a branch. Run <code>git push --set-upstream origin &lt;name&gt;</code> once. To do it automatically for every new branch: <code>git config --global push.autoSetupRemote true</code>. Branch names are case-sensitive, so <code>Hadi</code> and <code>HADI</code> are two different branches.</td></tr>
+          <tr><td>Pushed a branch but there is no pull request in Forgejo</td><td>Pull requests are never created automatically. Repository → <b>Pull requests</b> → <b>New pull request</b>, set base <code>main</code> and compare <code>&lt;your-branch&gt;</code>, then <b>Create pull request</b>. Or open <code>/&lt;owner&gt;/&lt;repo&gt;/compare/main...&lt;your-branch&gt;</code>. If the tab is missing, enable the Pull requests unit in <i>Settings → Units → Overview</i>.</td></tr>
+          <tr><td><code>remote origin already exists</code></td><td><code>git remote set-url origin &lt;url&gt;</code></td></tr>
+          <tr><td><code>bin/</code> or <code>obj/</code> show up in <code>git status</code></td><td>The <code>.gitignore</code> isn't in the repo root, or the files were committed earlier. Run <code>git rm -r --cached bin obj</code> and commit.</td></tr>
+          <tr><td>Connection refused to local GitLab</td><td>The container isn't running or the port is wrong. Check <code>docker ps</code>.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Runner</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Message or symptom</th><th>Cause and fix</th></tr></thead>
+        <tbody>
+          <tr><td><code>forgejo-runner: not found</code></td><td>You ran it outside the runner image, or inside the server container. Use <code>docker run … data.forgejo.org/forgejo/runner:13 forgejo-runner …</code>.</td></tr>
+          <tr><td><code>failed to save runner config: open .runner: permission denied</code></td><td>The runner (user 1000) can't write to a root-owned volume. Register with <code>--user 0</code> as in the Runner tab. If you prefer a non-root runner, run <code>docker run --rm -v &lt;volume&gt;:/data alpine chown -R 1000:1000 /data</code> first, then register again with a fresh token.</td></tr>
+          <tr><td><code>cannot open config file "/config.yml": read /config.yml: is a directory</code></td><td>The host file didn't exist, so Docker made a folder. In <code>D:\Forgejo-Runner</code>, delete the folder named <code>config.yml</code>, regenerate the file, and use the full path in <code>-v</code>.</td></tr>
+          <tr><td><code>cannot ping the docker daemon … permission denied</code> (container "Restarting")</td><td>Add <code>--user 0</code> to the <code>docker run -d</code> command, after <code>docker rm -f &lt;name&gt;</code>.</td></tr>
+          <tr><td>Container keeps restarting, reason unknown</td><td><code>docker logs --tail 30 &lt;name&gt;</code>, or run it without <code>-d</code> to see the error in your terminal.</td></tr>
+          <tr><td>Runner "Offline"</td><td>The container is stopped or restarting. Check <code>docker ps -a</code> and its logs. Make sure you start it with the same volume you registered into.</td></tr>
+          <tr><td>Runner never shows up after <code>register</code></td><td>The token was already used or the runner was deleted. Create a new runner in Forgejo and register again.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Workflow</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Message or symptom</th><th>Cause and fix</th></tr></thead>
+        <tbody>
+          <tr><td>Nothing in the <b>Actions</b> tab</td><td>Actions isn't enabled for the repo, the file isn't in <code>.forgejo/workflows/</code>, or you pushed to a branch other than <code>main</code>.</td></tr>
+          <tr><td>Run stays "Waiting"</td><td>No online runner has the <code>docker</code> label that the job asks for.</td></tr>
+          <tr><td><code>exec: "node": executable file not found in $PATH</code> on <code>actions/checkout</code></td><td>The job image has no Node. Use the <code>dotnet6-node</code> image from the Auto-publish tab.</td></tr>
+          <tr><td><code>failed to read dockerfile: open Dockerfile: no such file</code> (shows "2B")</td><td>The Dockerfile is empty or misnamed (for example <code>Dockerfile.txt</code>). Pipe it in instead: <code>@"…"@ | docker build -t dotnet6-node -</code>.</td></tr>
+          <tr><td>Job succeeds but the output folder is empty</td><td>The mount path didn't resolve. Check that <code>valid_volumes</code> and the workflow <code>volumes</code> both use <code>/D/SYSTEM/PUBLISH</code>, and read the Copy step's log.</td></tr>
+          <tr><td><code>dotnet clean</code> complains about multiple projects</td><td>Name the <code>.sln</code> or <code>.csproj</code> in both commands.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Servers</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Message or symptom</th><th>Cause and fix</th></tr></thead>
+        <tbody>
+          <tr><td>Docker Desktop won't install or run on Windows Server</td><td>It isn't supported on Windows Server. Use a Linux VM on Hyper-V (Windows Server tab) and install Docker Engine inside it.</td></tr>
+          <tr><td>GitLab won't install on Windows Server</td><td>GitLab's package isn't supported on Windows. Run it in a Linux VM or on a Linux server.</td></tr>
+          <tr><td>The Linux VM won't boot (Secure Boot error)</td><td>Set the Secure Boot template with <code>Set-VMFirmware -VMName &lt;vm&gt; -SecureBootTemplate "MicrosoftUEFICertificateAuthority"</code>.</td></tr>
+          <tr><td>Can't reach <code>http://&lt;vm-ip&gt;:3000</code></td><td>Check the VM is on the External switch, run <code>ip a</code> for its address, and open the port: <code>sudo ufw allow 3000/tcp</code>.</td></tr>
+          <tr><td><code>systemctl status forgejo.service</code> shows failed</td><td>Read <code>journalctl -u forgejo.service</code>. Usual causes: wrong ownership on <code>/var/lib/forgejo</code> or <code>/etc/forgejo</code>, or the <code>git</code> user wasn't created.</td></tr>
+          <tr><td>Runner user: permission denied on the Docker socket</td><td>Add it to the group: <code>sudo usermod -aG docker runner</code>, then restart the runner service.</td></tr>
+          <tr><td>Jobs can't clone the repo on Linux</td><td>The runner's <code>--instance</code> used <code>localhost</code>. Register again with the server's IP or domain.</td></tr>
+          <tr><td>GitLab shows 502 right after install</td><td>It's still starting. Wait a few minutes and check <code>sudo gitlab-ctl status</code>.</td></tr>
+          <tr><td>GitLab root password file is gone</td><td>It's deleted after 24 hours. Reset the root password with GitLab's password-reset tools.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2>Quick diagnostic commands</h2>
+      <div class="code" data-lang="powershell"><pre><code>docker ps -a                       # every container and its status
+docker logs --tail 30 <span class="var-runner">my-runner</span>  # why the runner is failing
+docker run --rm -v <span class="var-runner">my-runner</span>:/data alpine ls -la /data   # is .runner in the volume?
+git remote -v                      # where will git push go?
+git check-ignore -v &lt;file&gt;         # why is this file ignored?</code></pre></div>
+    </section>
+
+  </main>
+</div>
+
+<footer>
+  <p class="credit">Made by <a href="https://github.com/muhamaddarulhadi" target="_blank" rel="noopener">muhamaddarulhadi</a> · Docker reference: <a href="https://muhamaddarulhadi.github.io/Docker/" target="_blank" rel="noopener">muhamaddarulhadi.github.io/Docker</a></p>
+  Built from a Git and Forgejo setup session. Image tags (<code>forgejo:17</code>, <code>runner:13</code>) change over time, so check the Forgejo docs for the current ones.
+  <br>Tip: use the ← → keys to move between tabs, and click a step's title to tick it off.
+</footer>
+
+<script src="js/app.js"></script>
+</body>
+</html>
