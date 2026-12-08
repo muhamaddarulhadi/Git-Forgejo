@@ -2,7 +2,9 @@
 
 A static, multi-tab guide site that walks through setting up Git and a self-hosted Forgejo server, plus CI that publishes a .NET 6 project after every push to `main`.
 
-No build step and no dependencies: open `index.html` in a browser.
+**Live site:** https://muhamaddarulhadi.github.io/Git-Forgejo/
+
+No build step and no dependencies: open `index.html` in a browser, or use the live site above.
 
 ## What's inside
 
@@ -50,3 +52,7 @@ git-forgejo-guide/
 - Paths in the guide assume `D:\Forgejo`, `D:\Forgejo-Runner` and `D:\SYSTEM\PUBLISH`. Change them if your layout differs.
 - Docker reference: https://muhamaddarulhadi.github.io/Docker/
 - Made by https://github.com/muhamaddarulhadi
+
+## Updating
+
+The files in this folder are refreshed to the latest version on request. A copy is also published as a Claude artifact.
